@@ -1,0 +1,4 @@
+*
+!decodificador/*.cc
+!decodificador/*.sh
+!construir

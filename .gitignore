@@ -1,0 +1,8 @@
+__pycache__/
+/estado/
+/registros/
+/logs/
+/config.json
+/entorno/
+/base/
+/decodificador/mib_sib

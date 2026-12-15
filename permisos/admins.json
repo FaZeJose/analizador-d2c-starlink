@@ -1,0 +1,14 @@
+{
+ "version": 1,
+ "cuentas": [
+  {
+   "id": "aa1e512aacd77801f4aac9e2179533222b345b44e1851c80d1d57682ea1727bc",
+   "correo": "jo•••@gmail.com",
+   "sal": "A/c3w7eK2sWtTxYs96Ql2Q==",
+   "hash": "MfYifGpr7Xu9/N27OZHo12uGqaNENMDBQxnygw11PeQ=",
+   "principal": true,
+   "creada": "2026-12-15"
+  }
+ ],
+ "firma": "wM6PgtTTUVuZ+Fm8RXE9Owm7j3W8fV1SmKXQvUlAeczK9Y6YUag6QRpH2XC3RbShN0XOF2ATvm0wETt25ffdBA=="
+}

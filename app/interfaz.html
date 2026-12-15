@@ -1,0 +1,1230 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Analizador D2C Starlink</title>
+<style>
+:root{color-scheme:light;
+/* Tema «blanco + azul» (COLORESINTERFAZ.jpeg): banda superior azul petróleo→turquesa con letras blancas grandes (Outfit),
+   tarjetas blancas, texto azul marino, botón principal azul oscuro tipo píldora y acentos cian. El mapa sigue oscuro. */
+--fuente:"Outfit","Ubuntu Sans",Ubuntu,system-ui,sans-serif;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,"DejaVu Sans Mono",monospace;
+--bg:#eef4f8;--bg-band:linear-gradient(120deg,#0a3d57 0%,#0d6683 55%,#1592ad 100%);
+--panel:#ffffff;--panel2:#f3f8fb;--tbl:#ffffff;--tbl2:#f5f9fc;--th:#e6f0f6;--input:#ffffff;
+--line:#d3e1ea;--grid:#e6eef4;--text:#0c2b40;--muted:#5d7889;--titulo:#0a3d57;
+--accent:#0b84b0;--accent2:#14a5cf;--cian:#2fd0f0;--navy:#0a3a56;--hover:#e7f4fa;--sel:#d4eefa;
+--ok:#16916f;--warn:#b7791f;--err:#c93a3a;--sat:#7a4fd1;
+--s1:#0a76d8;--s2:#e8590c;--s3:#2f9e44;--s4:#d6336c;--s5:#a87b00;--s6:#7048e8;--s7:#0c8599;--s8:#c0392b;--otros:#9aabb8;
+/* lienzos (gráficos) */
+--c-eje:#5d7889;--c-rej:#e3ecf2;--c-cero:#9fb6c6;--c-borde:#ffffff;--c-fondo-casc:#06131d}
+@font-face{font-family:"Outfit";font-style:normal;font-weight:300 700;font-display:swap;src:url(/fuentes/outfit-latin.woff2) format("woff2")}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--text);font:14.5px/1.5 var(--fuente);display:flex;flex-direction:column;overflow:hidden}
+[hidden]{display:none!important}
+a{color:var(--accent)}
+.banda{background:var(--bg-band);color:#fff;position:relative;overflow:hidden}
+.banda::after{content:"";position:absolute;inset:0;background:radial-gradient(circle at 92% -30%,rgba(47,208,240,.35),transparent 45%),repeating-linear-gradient(90deg,rgba(255,255,255,.035) 0 1px,transparent 1px 46px);pointer-events:none}
+header{display:flex;align-items:center;gap:16px;padding:14px 22px 6px;position:relative;z-index:1}
+header img{width:44px;height:44px;background:rgba(255,255,255,.14);border-radius:14px;padding:5px}
+header h1{font-size:28px;margin:0;font-weight:600;letter-spacing:.2px;line-height:1.1}
+header .sub{color:rgba(255,255,255,.82);font-size:13.5px;font-weight:300}
+.esp{flex:1}
+.pill{display:flex;align-items:center;gap:8px;padding:6px 14px;border-radius:99px;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.25);font-size:13.5px;white-space:nowrap;color:#fff}
+.dot{width:9px;height:9px;border-radius:50%;background:rgba(255,255,255,.6)}
+.pill.running .dot{background:#5ef0c4;animation:pulse 1.4s infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(94,240,196,.7)}70%{box-shadow:0 0 0 8px rgba(94,240,196,0)}100%{box-shadow:0 0 0 0 rgba(94,240,196,0)}}
+.menu-b{background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.25);color:#fff;border-radius:12px;width:40px;height:38px;padding:0;font-size:22px;line-height:1}
+.menu-b:hover{background:rgba(255,255,255,.26);border-color:#fff}
+nav{display:flex;gap:8px;padding:8px 22px 14px;position:relative;z-index:1}
+nav button{background:transparent;border:1px solid transparent;border-radius:99px;color:rgba(255,255,255,.85);padding:8px 20px;font-weight:500;font-size:15.5px;cursor:pointer}
+nav button:hover{color:#fff;background:rgba(255,255,255,.12)}
+nav button.act{color:var(--navy);background:#fff;font-weight:600;box-shadow:0 4px 14px rgba(0,30,50,.25)}
+main{flex:1;min-height:0;display:grid;grid-template-columns:370px minmax(0,1fr);gap:16px;padding:16px 22px;overflow:hidden}
+main.ancho{grid-template-columns:minmax(0,1fr)}
+main.ancho>#izq{display:none}
+.col{display:flex;flex-direction:column;gap:14px;overflow-y:auto;min-height:0;min-width:0;padding-bottom:6px}
+.col>*{flex:none}
+.tab{display:none;min-height:0}
+.tab.act{display:flex}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px 16px;min-width:0;box-shadow:0 2px 10px rgba(10,60,90,.06)}
+.card h2{margin:0 0 10px;font-size:17px;color:var(--titulo);font-weight:600;display:flex;align-items:center;gap:8px;flex-wrap:wrap;letter-spacing:.1px}
+.card h2 .der{margin-left:auto;font-size:13px;font-weight:400}
+.card h2 select{font-size:14px;font-weight:600;color:var(--titulo)}
+label{display:block;font-size:13px;color:var(--muted);margin:8px 0 3px}
+input,select{width:100%;background:var(--input);border:1px solid var(--line);border-radius:9px;color:var(--text);padding:7px 9px;font:inherit;font-size:14px}
+input[type=checkbox]{width:auto;accent-color:var(--accent)}
+input:focus,select:focus{outline:2px solid var(--accent2);outline-offset:-1px}
+input:disabled{background:var(--panel2);color:var(--muted)}
+.fila{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.fila3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+button{background:#fff;border:1px solid var(--line);color:var(--navy);border-radius:10px;padding:7px 14px;font:inherit;font-weight:500;cursor:pointer}
+button:hover{border-color:var(--accent);background:var(--hover)}
+button.prim{background:var(--navy);border-color:var(--navy);color:#fff;border-radius:99px;font-weight:600}
+button.prim:hover{background:#0d5274;border-color:#0d5274}
+button.peligro{background:#fff;border-color:#e8b4b4;color:var(--err);border-radius:99px}
+button.peligro:hover{background:#fdeeee}
+button:disabled{opacity:.45;cursor:default}
+.seg{display:flex;background:var(--panel2);border:1px solid var(--line);border-radius:99px;padding:3px;gap:3px}
+.seg button{flex:1;border:0;background:transparent;color:var(--muted);padding:6px 12px;white-space:nowrap;border-radius:99px}
+.seg button:hover{color:var(--navy);background:transparent}
+.seg button.act{background:var(--navy);color:#fff;font-weight:600}
+.nota{font-size:13px;color:var(--muted);margin-top:8px}
+.aviso{font-size:13px;color:var(--warn);margin-top:8px}
+.error{font-size:13px;color:var(--err);margin-top:8px}
+.trama-sel{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}.trama-sel .act{background:var(--navy);color:#fff;border-color:var(--navy)}
+.trama-grid{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(300px,1fr);gap:16px;align-items:start}
+@media (max-width:1200px){.trama-grid{grid-template-columns:1fr}}
+.trama-svg{width:100%;height:auto;display:block;margin-bottom:12px;background:#fff}
+.tbl-trama{width:100%;border-collapse:collapse;font-size:13px}.tbl-trama th{background:var(--th);text-align:left;padding:5px 8px;font-weight:600}
+.tbl-trama td{border-bottom:1px solid var(--line);padding:4px 8px;vertical-align:top}.tbl-trama td.nd{font-size:12px}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:14px}
+.kv span{color:var(--muted)} .kv b{font-weight:600;font-variant-numeric:tabular-nums;text-align:right}
+.kv.apilada{grid-template-columns:1fr;gap:0} .kv.apilada span{font-size:12.5px} .kv.apilada b{text-align:left;margin-bottom:6px;font-weight:500}
+.etq{display:inline-block;font-size:12px;padding:1px 8px;border-radius:99px;border:1px solid var(--line);color:var(--muted);font-weight:600;white-space:nowrap;background:#fff}
+.etq.ok{border-color:#9ad8c4;color:var(--ok);background:#effaf6} .etq.w{border-color:#ecd09b;color:var(--warn);background:#fdf8ec} .etq.mal{border-color:#efbcbc;color:var(--err);background:#fdf1f1}
+.sw{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.nd{color:var(--muted)}
+.graf{position:relative}
+.graf canvas{width:100%;display:block}
+.ley{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:var(--text);margin:0 0 6px}
+.ley i{display:inline-block;width:14px;height:3px;border-radius:2px;margin-right:6px;vertical-align:3px}
+.tip{position:absolute;pointer-events:none;background:rgba(9,42,62,.96);color:#fff;border-radius:10px;padding:8px 10px;font-size:13px;line-height:1.5;z-index:5;white-space:nowrap;box-shadow:0 8px 24px rgba(0,20,35,.3)}
+.tip .h{color:#a9d3e3;margin-bottom:2px} .tip .nd{color:#a9d3e3}
+.tip i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:6px}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}
+.big{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:6px 0}
+.big div{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:7px 10px;min-width:0}
+.big b{display:block;font-size:19px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--titulo)}
+.big span{font-size:11.5px;color:var(--muted);white-space:nowrap}
+pre.log{margin:0;font:12.5px/1.55 var(--mono);white-space:pre-wrap;word-break:break-word;color:#d8eef6;background:#0a2536;border-radius:10px;padding:10px 12px;overflow:auto;height:100%}
+.barra{height:5px;background:var(--grid);border-radius:3px;overflow:hidden;margin-top:8px}
+.barra div{height:100%;background:var(--accent2);width:0}
+button.chip{padding:4px 11px;font-size:13px;font-weight:500;border-radius:99px}
+details summary{cursor:pointer;font-size:14px;color:var(--titulo);font-weight:600}
+details summary::marker{color:var(--muted)}
+.nota.ok{color:var(--ok)} .nota.mal{color:var(--err)}
+#eventos,pre.log{overscroll-behavior:contain}
+code{font:12.5px var(--mono);color:#0b5c80;background:#eef6fa;border-radius:4px;padding:0 3px}
+.info-b{display:inline-flex;align-items:center;gap:6px;background:var(--panel2);border:1px solid var(--line);color:var(--accent);border-radius:99px;padding:4px 12px;font-size:13px;font-weight:600;cursor:pointer}
+.info-b::before{content:"i";display:inline-grid;place-items:center;width:17px;height:17px;border-radius:50%;background:var(--accent);color:#fff;font:700 11px/1 Georgia,serif}
+.info-b:hover{background:var(--hover);border-color:var(--accent)}
+[data-info]{cursor:pointer}
+/* ---------- tablas (js/tabla.js) ---------- */
+.tbl{display:flex;flex-direction:column;min-width:0}
+.tbl-barra{display:flex;align-items:center;gap:6px;margin-bottom:8px;flex-wrap:wrap}
+.tbl-buscar{width:200px;padding:5px 9px;font-size:13px}
+.tbl-info{font-size:13px;color:var(--muted)} .tbl-p{color:var(--warn);font-weight:600}
+.tbl-b{padding:4px 11px;font-size:13px;border-radius:8px;font-weight:500}
+.tbl-b.act{border-color:var(--warn);color:var(--warn)}
+.tbl-menu-w{position:relative}
+.tbl-menu{position:absolute;right:0;top:calc(100% + 4px);z-index:30;background:#fff;border:1px solid var(--line);border-radius:12px;padding:8px 10px;min-width:240px;max-height:420px;overflow:auto;box-shadow:0 14px 34px rgba(10,50,80,.2)}
+.tbl-menu label{display:flex;align-items:center;gap:7px;margin:3px 0;color:var(--text);font-size:13.5px;white-space:nowrap;cursor:pointer}
+.tbl-menu label .u{color:var(--muted)}
+.tbl-cj{display:flex;gap:5px;flex-wrap:wrap;padding-bottom:7px;margin-bottom:6px;border-bottom:1px solid var(--line)}
+.tbl-reset{margin-top:8px;width:100%}
+.tbl-scroll{overflow:auto;border:1px solid var(--line);border-radius:12px;overscroll-behavior:contain;resize:vertical;min-height:70px;background:#fff}
+.tbl table{width:100%;border-collapse:separate;border-spacing:0;font-size:13.5px;font-variant-numeric:tabular-nums}
+.tbl th{position:sticky;top:0;z-index:2;background:var(--th);color:var(--titulo);font-weight:600;text-align:right;padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap;font-size:12.5px;cursor:pointer;user-select:none;overflow:hidden;text-overflow:ellipsis}
+.tbl th small{font-weight:400;color:var(--muted)}
+.tbl th:hover{color:var(--accent)} .tbl th.ord{color:var(--accent)}
+.tbl th .tbl-asa{position:absolute;right:0;top:0;bottom:0;width:7px;cursor:col-resize}
+.tbl th .tbl-asa:hover{background:#0b84b033}
+.tbl td{padding:7px 10px;border-bottom:1px solid var(--grid);text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:var(--tbl)}
+.tbl.densa td{padding:4px 8px} .tbl.densa th{padding:5px 8px}
+.tbl tbody tr:nth-child(even) td{background:var(--tbl2)}
+.tbl tbody tr:hover td{background:var(--hover)}
+.tbl tbody tr.sel td{background:var(--sel)!important}
+.tbl tbody tr.sel td:first-child{box-shadow:inset 3px 0 0 var(--accent)}
+.tbl tbody tr[data-k]{cursor:pointer}
+.tbl .izq{text-align:left}
+.tbl th.fija{left:0;z-index:3} .tbl td.fija{position:sticky;left:0;z-index:1}
+.tbl.desplazada .fija{box-shadow:6px 0 8px -6px rgba(10,50,80,.25)}
+.tbl tr.vacia td{color:var(--muted);text-align:left;padding:14px}
+.tbl tr.esp td{color:var(--muted)}
+.tbl.en-pausa .tbl-scroll{border-color:#ecd09b}
+/* ---------- constelación (el mapa sigue oscuro: es el espacio) ---------- */
+#t-cons{gap:14px;min-height:0}
+.cons-main{flex:1;display:flex;flex-direction:column;gap:14px;min-width:0;overflow-y:auto;min-height:0}
+.cons-main>*{flex:none}
+.cons-lado{width:400px}
+.cons-lado .kv{grid-template-columns:minmax(0,1fr) auto} .cons-lado .kv b{white-space:nowrap}
+.cons-lado .kv.apilada{grid-template-columns:1fr} .cons-lado .kv.apilada b{white-space:normal}
+.cons-barra{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
+.cons-barra select{width:auto}
+.buscar-w{position:relative;flex:1;min-width:200px}
+.sug{position:absolute;top:calc(100% + 3px);left:0;right:0;z-index:30;background:#fff;border:1px solid var(--line);border-radius:10px;max-height:300px;overflow:auto;box-shadow:0 14px 34px rgba(10,50,80,.2)}
+.sug div{padding:7px 10px;font-size:13.5px;cursor:pointer;border-bottom:1px solid var(--grid)} .sug div:hover{background:var(--hover)}
+.mapawrap{position:relative;height:min(68vh,720px);min-height:420px;border-radius:14px;overflow:hidden;background:#020c14;color:#fff}
+#c-lienzo{width:100%;height:100%;display:block;cursor:grab;touch-action:none}
+.c-hud{position:absolute;left:10px;top:10px;background:rgba(2,18,30,.82);border:1px solid rgba(120,215,240,.25);border-radius:10px;padding:6px 11px;font-size:13px;z-index:3;color:#fff}
+.mapaley{position:absolute;left:10px;bottom:10px;background:rgba(2,18,30,.86);border:1px solid rgba(120,215,240,.25);border-radius:10px;padding:7px 11px;font-size:12.5px;z-index:3;line-height:1.7;max-width:60%;color:#fff}
+.mapaley i{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:6px;vertical-align:-1px}
+.mapactl{position:absolute;right:10px;top:10px;display:flex;flex-direction:column;gap:6px;z-index:3}
+.mapactl button{padding:4px 10px;background:rgba(2,18,30,.82);border-color:rgba(120,215,240,.3);color:#fff;min-width:36px;font-size:16px;line-height:1.2}
+.mapactl button:hover{background:rgba(20,60,85,.95);border-color:#fff}
+.mapa-aviso{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;background:rgba(2,18,30,.7);color:#ffffff;font-size:16px;pointer-events:none;opacity:0;transition:opacity .25s;z-index:4;padding:20px}
+.mapa-aviso.ver{opacity:1}
+.mapawrap .tip{background:rgba(2,18,30,.94)}
+.c-tiempo{display:flex;gap:10px 16px;align-items:center;flex-wrap:wrap;margin-top:12px;padding:10px 14px;background:var(--panel2);border:1px solid var(--line);border-radius:12px}
+.reloj{font:600 21px var(--fuente);color:var(--titulo);letter-spacing:.3px;font-variant-numeric:tabular-nums}
+.reloj2{font-size:13px;color:var(--muted)}
+#c-vel button{padding:5px 8px}
+.c-tiempo input[type=datetime-local]{width:auto}
+.sat-card{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-top:8px}
+.ident-e{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-top:8px;background:var(--panel2)}
+.ident-e h3{margin:0 0 4px;font-size:15px;font-weight:600;display:flex;gap:8px;align-items:center;flex-wrap:wrap;color:var(--titulo)}
+.ident-e table{width:100%;font-size:13px;border-collapse:collapse;font-variant-numeric:tabular-nums;margin-top:6px}
+.ident-e td,.ident-e th{padding:4px 6px;text-align:right;border-bottom:1px solid var(--grid);white-space:nowrap}
+.ident-e th{color:var(--muted);font-weight:600;font-size:12px}
+.ident-e td:first-child,.ident-e th:first-child{text-align:left}
+.ident-e tr.mejor td{color:var(--ok);font-weight:600}
+.ident-e tr[data-n]{cursor:pointer} .ident-e tr[data-n]:hover td{background:var(--hover)}
+.expl{font-size:14px;color:var(--text);line-height:1.6}
+.expl b{color:var(--titulo)}
+.expl ul{margin:4px 0;padding-left:18px}
+.det-celda{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:14px}
+/* ---------- eventos (línea de tiempo) ---------- */
+.ev-filtros{display:flex;gap:5px;flex-wrap:wrap;margin-bottom:8px}
+.ev-filtros button{padding:3px 10px;font-size:12.5px;border-radius:99px}
+.ev-filtros button.act{background:var(--navy);border-color:var(--navy);color:#fff}
+#eventos{max-height:340px;overflow-y:auto;overflow-x:hidden;font-size:13.5px}
+.ev{display:grid;grid-template-columns:62px 74px minmax(0,1fr);gap:8px;align-items:baseline;padding:5px 2px;border-bottom:1px solid var(--grid)}
+.ev:last-child{border-bottom:0}
+.ev .h{font:12.5px var(--mono);color:var(--muted)}
+.ev .t{font-size:11.5px;font-weight:600;border-radius:99px;padding:1px 8px;text-align:center;white-space:nowrap}
+.ev .t.haz{background:#e5f1fd;color:#0a64b8} .ev .t.ident{background:#e9f8f1;color:var(--ok)} .ev .t.tac{background:#fdf5e4;color:var(--warn)}
+.ev .t.ref{background:#f1ecfd;color:var(--sat)} .ev .t.sis{background:#eef2f5;color:var(--muted)} .ev .t.err{background:#fdecec;color:var(--err)}
+.ev .x{min-width:0;overflow-wrap:anywhere}
+.ev-vacio{color:var(--muted);font-size:13px;padding:6px 2px}
+/* ---------- pasos (pestaña Satélites) ---------- */
+.pasos{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:4px 0 10px}
+.paso{background:var(--panel2);border:1px solid var(--line);border-radius:14px;padding:10px 12px;position:relative}
+.paso .n{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--navy);color:#fff;font-weight:600;font-size:14px;margin-bottom:4px}
+.paso b{display:block;font-size:15px;color:var(--titulo);font-weight:600;margin-bottom:2px}
+.paso span{font-size:13px;color:var(--muted)}
+.paso:not(:last-child)::after{content:"→";position:absolute;right:-11px;top:42%;color:var(--accent);font-weight:700;font-size:16px}
+.resumen-sat{display:flex;gap:10px;flex-wrap:wrap;margin:6px 0 2px}
+.resumen-sat div{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:8px 14px}
+.resumen-sat b{display:block;font-size:22px;font-weight:600;color:var(--titulo);line-height:1.1}
+.resumen-sat span{font-size:12.5px;color:var(--muted)}
+/* ---------- menú ⋮ ---------- */
+.menu{position:absolute;right:22px;top:62px;z-index:60;background:#fff;color:var(--text);border:1px solid var(--line);border-radius:14px;box-shadow:0 18px 44px rgba(5,40,65,.28);padding:6px;min-width:300px}
+.menu .g{font-size:11.5px;color:var(--muted);padding:8px 12px 3px;text-transform:uppercase;letter-spacing:.6px}
+.menu button{display:flex;width:100%;text-align:left;border:0;background:transparent;border-radius:9px;padding:8px 12px;font-size:14.5px;gap:10px;align-items:center}
+.menu button:hover{background:var(--hover)}
+.menu button i{font-style:normal;width:22px;text-align:center}
+/* ---------- ventanas flotantes (js/ventanas.js) ---------- */
+.vt-fondo{position:fixed;inset:0;background:rgba(6,30,46,.45);z-index:80;animation:vtf .15s}
+@keyframes vtf{from{opacity:0}}
+.vt{position:fixed;z-index:90;background:#fff;border:1px solid var(--line);border-radius:16px;box-shadow:0 26px 70px rgba(4,30,50,.38);display:flex;flex-direction:column;min-width:320px;min-height:200px;overflow:hidden;animation:vta .16s}
+@keyframes vta{from{opacity:0;transform:scale(.97)}}
+.vt.fija{box-shadow:0 14px 40px rgba(4,30,50,.32),0 0 0 2px var(--accent2)}
+.vt.atras{display:none}
+.vt-barra{display:flex;align-items:center;gap:8px;padding:10px 12px 10px 18px;background:var(--bg-band);color:#fff;cursor:move;user-select:none;flex:none}
+.vt-barra h3{margin:0;font-size:19px;font-weight:600;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vt-barra button{background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.28);color:#fff;border-radius:9px;padding:4px 11px;font-size:13.5px}
+.vt-barra button:hover{background:rgba(255,255,255,.28);border-color:#fff}
+.vt-barra button.on{background:#fff;color:var(--navy);font-weight:600}
+.vt-cuerpo{flex:1;overflow:auto;padding:18px 24px 26px;overscroll-behavior:contain}
+.vt-asa{position:absolute;z-index:2}
+.vt-asa.n,.vt-asa.s{left:10px;right:10px;height:8px;cursor:ns-resize} .vt-asa.n{top:-3px} .vt-asa.s{bottom:-3px}
+.vt-asa.e,.vt-asa.o{top:10px;bottom:10px;width:8px;cursor:ew-resize} .vt-asa.e{right:-3px} .vt-asa.o{left:-3px}
+.vt-asa.ne,.vt-asa.no,.vt-asa.se,.vt-asa.so{width:16px;height:16px} .vt-asa.ne{top:-3px;right:-3px;cursor:nesw-resize} .vt-asa.so{bottom:-3px;left:-3px;cursor:nesw-resize}
+.vt-asa.no{top:-3px;left:-3px;cursor:nwse-resize} .vt-asa.se{bottom:-3px;right:-3px;cursor:nwse-resize}
+.vt-guia{position:fixed;z-index:85;border:2px solid var(--accent2);background:rgba(20,165,207,.12);border-radius:14px;pointer-events:none;transition:all .1s}
+.dock{position:fixed;right:18px;bottom:16px;z-index:70;display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;max-width:70vw}
+.dock button{background:var(--navy);color:#fff;border-color:var(--navy);border-radius:99px;padding:7px 14px;font-size:13.5px;box-shadow:0 8px 22px rgba(4,30,50,.3)}
+.dock button:hover{background:#0d5274}
+/* contenido de las ventanas de información */
+.doc{max-width:1080px;margin:0 auto;font-size:15.5px;line-height:1.65;color:var(--text)}
+.doc h2{font-size:24px;font-weight:600;color:var(--titulo);margin:4px 0 8px}
+.doc h3{font-size:18.5px;font-weight:600;color:var(--titulo);margin:22px 0 6px}
+.doc p{margin:6px 0 10px}
+.doc .lead{font-size:17px;color:#24485e}
+.doc figure{margin:14px 0;background:var(--panel2);border:1px solid var(--line);border-radius:14px;padding:14px}
+.doc figure svg{width:100%;height:auto;display:block}
+.doc figcaption{font-size:13.5px;color:var(--muted);margin-top:8px}
+.doc .dos{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+.doc .caja{background:#f0f8fc;border-left:4px solid var(--accent2);border-radius:8px;padding:10px 14px;margin:10px 0}
+.doc .caja.w{background:#fdf8ec;border-color:#e0a84a}
+.doc table{border-collapse:collapse;width:100%;font-size:14px;margin:8px 0;font-variant-numeric:tabular-nums}
+.doc th{background:var(--th);color:var(--titulo);text-align:left;padding:7px 9px;font-weight:600;position:sticky;top:-18px}
+.doc td{padding:6px 9px;border-bottom:1px solid var(--grid);vertical-align:top}
+.doc tr.marca td{background:#e9f6fc;font-weight:600}
+.doc .fuentes{font-size:13px;color:var(--muted)} .doc .fuentes a{word-break:break-all}
+.doc .calc{display:flex;gap:10px;flex-wrap:wrap;align-items:end;background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.doc .calc label{margin:0 0 3px} .doc .calc input,.doc .calc select{width:auto;min-width:120px}
+.doc .calc .r{font-size:17px;font-weight:600;color:var(--titulo)}
+@media (max-width:1300px){.det-celda{grid-template-columns:1fr}.cons-lado{width:340px}.pasos{grid-template-columns:repeat(2,minmax(0,1fr))}.paso::after{display:none}.doc .dos{grid-template-columns:1fr}}
+.priv{position:fixed;inset:0;z-index:5000;background:rgba(4,28,42,.6);display:grid;place-items:center;padding:20px}
+.priv-caja{width:min(560px,100%);max-height:calc(100vh - 40px);overflow:auto;padding:20px 22px}
+.priv-b{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.priv-c{display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid var(--line);font-size:14px}.priv-c button{margin-left:auto}
+</style>
+</head>
+<body>
+<div class="banda">
+<header>
+  <img src="icono.svg" alt="">
+  <div><h1>Analizador D2C Starlink</h1><div class="sub">Se sincroniza como un celular con la señal de Starlink, lee cada haz e identifica el satélite Direct-to-Cell · solo escucha</div></div>
+  <div class="esp"></div>
+  <div class="pill" id="pill"><span class="dot"></span><span id="pilltxt">Detenido</span></div>
+  <button class="menu-b" id="menu-b" title="Información: bandas LTE y EARFCN, operadores en Perú, Starlink D2C y ayuda">⋮</button>
+</header>
+<nav>
+  <button data-tab="seg" class="act">Seguimiento</button>
+  <button data-tab="cons">Constelación DTC</button>
+  <button data-tab="sat">Satélites</button>
+  <button data-tab="reg">Registro</button>
+  <button data-tab="usrp">USRP</button>
+</nav>
+</div>
+<div class="menu" id="menu" hidden>
+  <div class="g">Referencia</div>
+  <button data-info="bandas"><i>📶</i>Bandas LTE, frecuencias y EARFCN</button>
+  <button data-info="operadores"><i>🇵🇪</i>Operadores en Perú: bandas y EARFCN</button>
+  <button data-info="starlink"><i>🛰</i>Starlink Direct-to-Cell</button>
+  <div class="g">Cómo funciona</div>
+  <button data-info="ident"><i>🔎</i>Cómo se identifica el satélite</button>
+  <button data-info="doppler"><i>〰</i>Doppler: qué es y cómo se calcula</button>
+  <button data-info="koffset"><i>⏱</i>Retardo, TA y K_offset</button>
+  <button data-info="pases"><i>🌐</i>Pases: cuánto dura un satélite a la vista</button>
+  <button data-info="ref"><i>📡</i>Referencia terrestre</button>
+  <button data-info="potencia"><i>📊</i>Potencia en dBm y calibración</button>
+  <button data-info="sgp4"><i>🧮</i>Órbitas: elementos y SGP4</button>
+  <button data-info="trama"><i>▦</i>Estructura de la trama LTE (D2C)</button>
+  <button data-info="requisitos"><i>✔</i>Requisitos del proyecto: dónde está cada uno</button>
+</div>
+<main id="main">
+  <div class="col" id="izq">
+    <div class="card">
+      <h2>Señal en vivo</h2>
+      <div id="f-usrp">
+        <label>Argumentos del X300</label><input id="usrp_args">
+        <div class="fila">
+          <div><label>Ganancia RX (dB, 0–31,5)</label><input id="ganancia" type="number" min="0" max="31.5" step="0.5"></div>
+          <div><label>Antena</label><select id="antena"><option>RX2</option><option>TX/RX</option></select></div>
+        </div>
+        <div class="nota">Solo recibe: el X300 no transmite. Si la red D2C de laboratorio está encendida con el mismo X300, detenla antes.</div>
+      </div>
+      <div style="display:flex;gap:8px;margin-top:12px">
+        <button class="prim" id="b-ini" style="flex:1">Iniciar seguimiento</button>
+        <button class="peligro" id="b-det" style="flex:1" disabled>Detener</button>
+      </div>
+      <div class="barra" id="barra" hidden><div></div></div>
+      <div class="error" id="err-f" hidden></div>
+      <div class="aviso" id="fpga-aviso" hidden>La FPGA del X300 es de otra versión de UHD y no se puede abrir. <button class="chip" id="b-fpga">Actualizar la FPGA</button></div>
+    </div>
+
+    <div class="card">
+      <h2>Celda a seguir</h2>
+      <div class="seg" id="tipo"><button data-v="satelital" class="act">Satelital (D2C)</button><button data-v="terrestre">Terrestre</button></div>
+      <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap">
+        <button class="chip" id="p-d2c" title="Banda 2, EARFCN 950, 5 MHz: la portadora Starlink D2C de Entel Perú">Starlink D2C Entel · B2 950</button>
+        <button class="chip" id="p-ter" title="Banda 2, EARFCN 1000, 10 MHz: la celda terrestre de Entel que se ve junto a la D2C">Terrestre Entel · B2 1000</button>
+      </div>
+      <label>Banda (bajada)</label><select id="banda"></select>
+      <div class="fila">
+        <div><label>EARFCN de bajada</label><input id="earfcn" type="text" inputmode="numeric"></div>
+        <div><label>Ancho de banda</label><select id="prb">
+          <option value="0">Automático (lo dice el MIB)</option><option value="6">1,4 MHz (6 PRB)</option><option value="15">3 MHz (15 PRB)</option><option value="25">5 MHz (25 PRB)</option>
+          <option value="50">10 MHz (50 PRB)</option><option value="75">15 MHz (75 PRB)</option><option value="100">20 MHz (100 PRB)</option></select></div>
+      </div>
+      <div class="nota" id="canal-info"></div>
+      <div id="ref-bloque">
+        <div class="fila">
+          <div><label>Referencia terrestre <a href="#" data-info="ref" title="Qué es y para qué sirve">ⓘ</a></label><select id="ref_modo"><option value="auto">Automática</option><option value="fijo">EARFCN fijo</option><option value="no">Ninguna</option></select></div>
+          <div><label>EARFCN de referencia</label><input id="ref_n" type="text" inputmode="numeric" placeholder="la busca sola"></div>
+        </div>
+      </div>
+      <div class="nota" id="ref-nota"></div>
+      <details style="margin-top:10px"><summary>Potencia en dBm (calibración)</summary>
+        <div class="nota" style="margin-top:6px">Para mostrar dBm como un teléfono se iguala el piso de ruido al ruido térmico del receptor. Si no sabes, deja los valores por defecto. <a href="#" data-info="potencia">Explicación completa</a></div>
+        <div class="fila">
+          <div><label>Figura de ruido (dB)</label><input id="nf_db" type="text" inputmode="decimal"></div>
+          <div><label>Calibración manual (dB)</label><input id="cal_db" type="text" inputmode="decimal" placeholder="vacío = automática"></div>
+        </div>
+      </details>
+      <details style="margin-top:6px" id="filtro-bloque"><summary>Filtro de portadoras vecinas</summary>
+        <div class="nota" style="margin-top:6px">Si otra portadora más fuerte pisa parte del canal (en la D2C, la terrestre EARFCN 1000 tapa su mitad alta), esa parte se pone a cero cada segundo para que no ciegue la medida. Solo se usa con celdas satelitales: en una terrestre fuerte borraría trozos de la propia celda.</div>
+        <label>Filtro</label><select id="filtro"><option value="auto">Automático (recomendado)</option><option value="no">Apagado</option></select>
+      </details>
+    </div>
+
+    <div class="card">
+      <h2>Observador (lugar de recepción)</h2>
+      <div class="nota" id="obs-fuente" style="margin:-4px 0 2px"></div>
+      <label>Latitud — grados decimales, sur negativo</label><input id="lat" type="text" inputmode="decimal" placeholder="−16.4053   (o 16°24'19&quot;S)">
+      <div class="nota" id="lat-conv" style="margin-top:2px"></div>
+      <label>Longitud — grados decimales, oeste negativo</label><input id="lon" type="text" inputmode="decimal" placeholder="−71.5246   (o 71°31'29&quot;W)">
+      <div class="nota" id="lon-conv" style="margin-top:2px"></div>
+      <label>Altura sobre el nivel del mar (m)</label><input id="alt" type="text" inputmode="decimal" placeholder="2330">
+      <div style="display:flex;gap:8px;margin-top:10px">
+        <button id="b-obs" style="flex:1">Guardar posición</button>
+        <button id="b-unsa" style="flex:1" title="UNSA, Área de Ingenierías (Av. Independencia), Arequipa: −16.4053, −71.5246, 2330 m (aprox.)">UNSA Arequipa</button>
+      </div>
+      <div class="nota">Perú está al sur y al oeste: latitud y longitud van <b>negativas</b>. También puedes escribir grados, minutos y segundos (16°24'19"S): se convierten solos. Con ella se calcula qué satélites DTC están encima y cuál es cada eNB.</div>
+      <div class="error" id="err-o" hidden></div>
+    </div>
+
+    <div class="card">
+      <h2>Referencia terrestre <span class="der" id="r-estado"></span></h2>
+      <div class="kv">
+        <span>Celda terrestre usada</span><b id="r-earfcn">—</b>
+        <span>PCI de esa celda</span><b id="r-pci">—</b>
+        <span>Error de frecuencia del receptor</span><b id="r-cfo">—</b>
+        <span>Deriva del reloj del receptor</span><b id="r-der">—</b>
+      </div>
+      <button class="info-b" data-info="ref" style="margin-top:10px">¿Para qué sirve y qué significa cada dato?</button>
+    </div>
+
+    <div class="card">
+      <h2>Rendimiento y calibración</h2>
+      <div class="kv">
+        <span>Procesado por segundo</span><b id="r-proc">—</b>
+        <span>Calibración dBFS → dBm</span><b id="r-cal">—</b>
+      </div>
+      <div class="nota">Si el cálculo pasa de 1 s por segundo, en vivo se perderían bloques.</div>
+    </div>
+
+    <div class="card">
+      <h2>Eventos <span class="der nota" id="ev-n" style="margin:0"></span></h2>
+      <div class="ev-filtros" id="ev-filtros"><button data-v="todos" class="act">Todos</button><button data-v="haz">Haces</button><button data-v="ident">Identidad</button><button data-v="ref">Referencia</button><button data-v="sis">Sistema</button></div>
+      <div id="eventos"></div>
+    </div>
+  </div>
+
+  <!-- ===================== SEGUIMIENTO ===================== -->
+  <div class="tab act" id="t-seg" style="flex-direction:column;gap:12px;overflow:auto">
+    <div class="card">
+      <h2>Celdas en este momento <span class="der" id="hora"></span></h2>
+      <div id="tb-ahora"></div>
+      <div class="nota"><b>Una fila por celda</b> (haz) recibida en ese segundo; las filas no cambian de sitio. Clic en una fila: su detalle. Clic en la cabecera: ordenar. <b>eNB = satélite</b>: su número es el del satélite Starlink (eNB 11447 = STARLINK-11447). <a href="#" data-info="ident">¿Cómo se sabe?</a> · <a href="#" data-info="doppler">¿Qué es el Doppler residual?</a></div>
+    </div>
+    <div class="card" id="det-card" hidden>
+      <h2 id="det-tit">Detalle</h2>
+      <div class="det-celda"><div class="kv" id="det-kv"></div>
+        <div><div class="ley" id="ley-d"></div><div class="graf"><canvas id="g-d" data-h="200"></canvas></div>
+          <div class="seg" id="det-met" style="margin-top:6px"><button data-v="rsrp_dbm" class="act">RSRP</button><button data-v="snr_db">SNR</button><button data-v="cfo_corr_hz">Doppler res.</button><button data-v="rsrq_db">RSRQ</button></div></div></div>
+    </div>
+    <div class="card">
+      <h2>Celdas vistas en esta sesión <span class="der nota" id="ses-res" style="margin:0"></span></h2>
+      <div id="tb-sesion"></div>
+      <div class="nota">Una fila por PCI con el intervalo en que se recibió.</div>
+    </div>
+    <div class="grid2">
+      <div class="card graf"><h2>Doppler residual (Hz) · últimos 10 min <a href="#" data-info="doppler" class="der" style="font-size:13px">¿qué es?</a></h2><div class="ley" id="ley-a"></div><canvas id="g-a" data-h="240"></canvas><div class="tip" id="tip-a" hidden></div></div>
+      <div class="card graf"><h2><select id="metrica" style="width:auto;padding:2px 6px;font-size:12px">
+        <option value="snr_db">SNR por RE (dB)</option><option value="rsrp_dbm">RSRP (dBm)</option><option value="rsrq_db">RSRQ (dB)</option>
+        <option value="rssi_dbm">RSSI (dBm)</option><option value="deriva_corr_us_s">Deriva del retardo (µs/s)</option>
+        <option value="tau_corr_us">Retardo relativo (µs)</option></select></h2>
+        <div class="ley" id="ley-b"></div><canvas id="g-b" data-h="240"></canvas><div class="tip" id="tip-b" hidden></div></div>
+    </div>
+    <div class="card graf"><h2>Espectro recibido y cascada en el tiempo <span class="der" id="cortes"></span></h2>
+      <div class="ley" id="ley-e"></div>
+      <canvas id="g-e" data-h="170"></canvas>
+      <canvas id="g-w" data-h="300" style="margin-top:4px"></canvas><div class="tip" id="tip-e" hidden></div>
+      <div class="nota">Arriba, el espectro del último segundo; abajo, la <b>cascada</b>: cada fila es un cuarto de segundo, la más nueva arriba (últimos 2 min), color = potencia. Recuadro azul = la celda que se sigue; naranja = la referencia terrestre (solo su centro de 1,9 MHz); rojo = partes borradas por el filtro porque otra portadora pisa el canal. Los haces satelitales son débiles (al nivel del ruido): en la cascada casi no se ven; se detectan por su PSS/SSS, no por energía.</div></div>
+  </div>
+
+  <!-- ===================== CONSTELACIÓN DTC ===================== -->
+  <div class="tab" id="t-cons">
+    <div class="cons-main">
+      <div class="card">
+        <div class="cons-barra">
+          <div class="seg" id="c-vista"><button data-v="2d">Mapa 2D</button><button data-v="3d">Globo 3D</button></div>
+          <div class="buscar-w"><input id="c-buscar" type="search" placeholder="Buscar satélite DTC: nombre, NORAD o COSPAR…" autocomplete="off"><div id="c-sug" class="sug" hidden></div></div>
+          <select id="c-filtro" title="Qué satélites dibujar"><option value="todos">Todos los DTC</option><option value="visibles">Solo sobre el horizonte</option><option value="sesion">Solo candidatos de la sesión</option></select>
+          <select id="c-elev" title="Elevación mínima de servicio: por encima de ella un satélite puede servir al observador (verde), y define el alcance y la huella">
+            <option value="0">Elev. mín. 0°</option><option value="10">10°</option><option value="15">15°</option><option value="20">20°</option><option value="25">25°</option><option value="30">30°</option><option value="40">40°</option></select>
+          <div class="tbl-menu-w"><button id="c-capas">Capas ▾</button><div class="tbl-menu" id="c-capas-m" hidden></div></div>
+        </div>
+        <div class="mapawrap"><canvas id="c-lienzo"></canvas>
+          <div class="c-hud" id="c-hud">Cargando…</div>
+          <div class="mapaley" id="c-ley"></div>
+          <div class="mapactl"><button id="c-zmas" title="Acercar (también: pellizco, Ctrl + rueda, doble clic)">+</button><button id="c-zmenos" title="Alejar">−</button><button id="c-encuadrar" title="Encuadrar el observador">◎</button></div>
+          <div class="mapa-aviso" id="c-aviso">Para acercar: pellizca el panel táctil o usa <b>Ctrl + rueda</b> · para mover: arrastra</div>
+          <div class="tip" id="c-tip" hidden></div>
+        </div>
+        <div class="c-tiempo">
+          <div><div class="reloj" id="c-reloj">—</div><div class="reloj2" id="c-reloj2"></div></div>
+          <div class="seg" id="c-modo"><button data-v="vivo" title="Hora actual">En vivo</button><button data-v="sesion" title="La hora de la señal que se está siguiendo (o la del final de la sesión)">Hora de la sesión</button><button data-v="manual" title="Tiempo simulado">Manual</button></div>
+          <div style="display:flex;gap:4px;align-items:center"><button id="c-menos" title="10 min atrás">−10 min</button><button id="c-play">❚❚</button><button id="c-mas" title="10 min adelante">+10 min</button></div>
+          <div class="seg" id="c-vel"><button data-v="1">×1</button><button data-v="10">×10</button><button data-v="60">×60</button><button data-v="300">×300</button><button data-v="600">×600</button></div>
+          <div style="display:flex;gap:6px;align-items:center"><input type="datetime-local" id="c-fecha" step="1" title="Fecha y hora en UTC"><button id="c-ir">Ir (UTC)</button></div>
+          <div class="nota" id="c-modo-nota" style="margin:0;flex-basis:100%"></div>
+        </div>
+      </div>
+      <div class="card">
+        <h2><div class="seg" id="c-sub" style="text-transform:none;letter-spacing:0"><button data-v="vis">Sobre el horizonte (<span id="c-n-vis">0</span>)</button><button data-v="pases">Próximos pases (<span id="c-n-pases">0</span>)</button><button data-v="cat">Catálogo DTC</button></div></h2>
+        <div class="c-subp" id="c-sub-vis"><div id="c-t-vis"></div><div class="nota">Satélites DTC sobre el horizonte del observador a la hora del mapa. <b>Le queda</b> = tiempo hasta que baje del horizonte (0°); el que se va antes está arriba, así las filas no saltan. «Sobre la elev. mín.» = lo que le queda por encima de la elevación elegida arriba. Clic en una fila: seleccionarlo y centrarlo. <a href="#" data-info="pases">¿Cuánto dura un pase?</a></div></div>
+        <div class="c-subp" id="c-sub-pases" hidden>
+          <div style="display:flex;gap:8px;align-items:end;flex-wrap:wrap;margin-bottom:8px">
+            <div><label>Horas desde la hora del mapa</label><select id="c-pases-h" style="width:auto"><option>2</option><option selected>6</option><option>12</option><option>24</option></select></div>
+            <div><label>Elevación mínima</label><select id="c-pases-el" style="width:auto"><option value="0">0° (horizonte)</option><option value="10" selected>10°</option><option>15</option><option>20</option><option>25</option><option>30</option><option>40</option><option>60</option></select></div>
+            <label style="display:flex;gap:6px;align-items:center;margin:0 0 6px"><input type="checkbox" id="c-pases-solo"> solo el seleccionado</label>
+            <button id="c-pases-b" class="prim">Calcular pases</button></div>
+          <div class="error" id="c-pases-err" hidden></div>
+          <div id="c-t-pases"></div><div class="nota" id="c-pases-nota">Pases de los satélites DTC sobre el observador: sirven para planear capturas con el X300.</div><div class="nota">Para compararlo con <b>Look4Sat</b>, pon en sus ajustes la misma posición y la misma elevación mínima: usa los mismos datos (CelesTrak) y el mismo modelo (SGP4).</div></div>
+        <div class="c-subp" id="c-sub-cat" hidden><div id="c-t-cat"></div><div class="nota">Todos los satélites Starlink Direct-to-Cell (llevan «[DTC]» en el nombre) del último catálogo. «SGP4 no calcula» = reentró o sus elementos son demasiado viejos para esa fecha.</div></div>
+      </div>
+    </div>
+    <div class="col cons-lado">
+      <div class="card"><h2>Satélite seleccionado</h2>
+        <div class="nota" id="c-sel-vacio" style="margin:0">Haz clic en un satélite del mapa, búscalo arriba o elige una fila de las tablas.</div>
+        <div id="c-sel" hidden>
+          <div style="font-size:15px;font-weight:650" id="c-sel-nombre"></div><div class="nota" id="c-sel-sub" style="margin:0 0 4px"></div>
+          <div id="c-sel-datos"></div>
+          <div class="fila3" style="margin-top:8px">
+            <div><label>Traza: antes (min)</label><input id="c-antes" type="number" min="0" max="600" value="45"></div>
+            <div><label>después (min)</label><input id="c-despues" type="number" min="1" max="600" value="45"></div>
+            <div><label>paso (s)</label><input id="c-paso" type="number" min="2" max="600" value="20"></div></div>
+          <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap"><button id="c-centrar">Centrar</button><button id="c-pases-sel">Próximos pases</button><button id="c-quitar">Quitar selección</button></div>
+        </div></div>
+      <div class="card"><h2>eNB de la sesión → satélite</h2><div id="c-ident"><div class="nota" style="margin:0">Sin sesión con SIB1 todavía.</div></div></div>
+      <div class="card"><h2>Catálogo de elementos orbitales</h2>
+        <div id="c-cat"><div class="nota" style="margin:0">Cargando…</div></div>
+        <div style="display:flex;gap:8px;margin-top:10px"><button id="c-act" class="prim" style="flex:1">Actualizar ahora</button><button id="c-imp" style="flex:1" title="JSON OMM de CelesTrak o Space-Track, o un archivo TLE">Importar archivo…</button><input type="file" id="c-imp-f" accept=".json,.txt,.tle,.3le" hidden></div>
+        <div class="error" id="c-act-err" hidden></div>
+        <details style="margin-top:10px"><summary>Respaldo: Space-Track (opcional)</summary>
+          <div class="nota">Si CelesTrak no responde, la app usa sola la <b>TLE API</b> (tle.ivanstanojevic.me), una copia pública de los TLE de CelesTrak que no pide cuenta. Space-Track es un tercer respaldo opcional. <b>Space-Track</b> (18th Space Defense Squadron, de donde CelesTrak toma los datos) da los mismos elementos con una cuenta gratuita (space-track.org → «Create Account»). Usuario y clave se guardan solo en esta PC (<code>estado/catalogo/spacetrack.json</code>, permisos 600).</div>
+          <div class="fila"><div><label>Usuario (correo)</label><input id="c-st-u" autocomplete="off"></div><div><label>Clave</label><input id="c-st-c" type="password" autocomplete="new-password"></div></div>
+          <button id="c-st-g" style="margin-top:8px;width:100%">Guardar</button><div class="nota" id="c-st-nota"></div>
+          <div class="nota">Otra opción: descarga a mano <code>celestrak.org/NORAD/elements/gp.php?GROUP=starlink&amp;FORMAT=json</code> desde otra red (p. ej. datos del celular) e impórtalo con «Importar archivo…».</div></details>
+        <button class="info-b" data-info="sgp4" style="margin-top:10px">Cómo se calculan las posiciones</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== SATÉLITES ===================== -->
+  <div class="tab" id="t-sat" style="flex-direction:column;gap:14px;overflow:auto">
+    <div class="card"><h2>¿Qué satélite es cada señal? <button class="info-b der" data-info="ident">Explicación completa</button></h2>
+      <div class="pasos">
+        <div class="paso"><div class="n">1</div><b>Haz (PCI)</b><span>Se detecta cada haz por su PSS/SSS y se mide su potencia y su Doppler residual.</span></div>
+        <div class="paso"><div class="n">2</div><b>SIB1 → eNB</b><span>El SIB1 trae el Cell ID; eNB = Cell ID ÷ 256. Todos los haces de un satélite comparten eNB.</span></div>
+        <div class="paso"><div class="n">3</div><b>eNB = n.º del satélite</b><span>eNB 11447 ↔ «STARLINK-11447 [DTC]» del catálogo oficial.</span></div>
+        <div class="paso"><div class="n">4</div><b>Comprobación</b><span>Con SGP4 y tu posición: ¿estaba sobre tu horizonte mientras se recibía? ¿explica su Doppler?</span></div>
+      </div>
+      <div class="resumen-sat" id="sat-resumen"></div>
+    </div>
+    <div class="card"><h2>Sesión actual <span class="der nota" id="id-estado" style="margin:0"></span></h2>
+      <div id="tb-ident"></div>
+      <div id="id-cands"></div>
+      <div class="nota">Clic en una fila: ver los satélites candidatos y su ajuste Doppler. «Ver en el mapa» salta a ese momento en «Constelación DTC».</div></div>
+    <div class="card"><h2>Estructura de la trama (LTE FDD por satélite) <button class="info-b der" data-info="trama">Explicación completa</button></h2>
+      <p class="nota" style="margin-top:0">La D2C es LTE 4G normal transmitida desde el satélite (NTN en sentido amplio, sin las adaptaciones 5G NR-NTN de la Rel-17). Lo fijo de LTE se dibuja; los valores de la tabla son los que se decodificaron del MIB y del SIB1 del haz elegido.</p>
+      <div id="trama"></div></div>
+    <div class="card"><h2>Sesiones guardadas <span class="der"><span class="nota" id="ses-estado" style="margin:0 8px 0 0"></span><button class="tbl-b" id="ses-recalc">Recalcular</button></span></h2>
+      <div id="tb-sesg"></div>
+      <div class="nota">Cada registro de <code>registros/</code> se identifica solo (con el catálogo y la posición del observador guardada). Las celdas terrestres se reconocen porque su Doppler casi no cambia y no se identifican.</div></div>
+    <div class="card graf"><h2><span id="h-titulo">Señal recibida por satélite (eNB)</span>
+      <span class="der"><select id="h-sesion" style="width:auto;padding:3px 8px;font-size:13px"></select>
+      <select id="h-met" style="width:auto;padding:3px 8px;font-size:13px"><option value="1">RSRP (dBm)</option><option value="2">SNR (dB)</option></select></span></h2>
+      <div class="ley" id="ley-h"></div><canvas id="g-h" data-h="280"></canvas><div class="tip" id="tip-h" hidden></div>
+      <div class="nota">Cada segundo, el haz más fuerte de cada satélite (media de 5 s). Un satélite cambia de haz (PCI) y de TAC mientras pasa: aquí se sigue al satélite, no al haz.</div></div>
+    <div class="card"><h2>Satélites de la sesión elegida</h2><div id="tb-hses"></div></div>
+    <div class="card"><h2>Todos los satélites vistos</h2><div id="tb-htodos"></div>
+      <div class="nota">Historial guardado en <code>estado/historial_satelites.json</code> (cada 30 s y al terminar).</div></div>
+  </div>
+
+  <!-- ===================== REGISTRO ===================== -->
+  <div class="tab" id="t-reg" style="flex-direction:column;gap:12px;min-height:0">
+    <div class="card" style="display:flex;gap:10px;align-items:center"><span id="csvtxt" class="nota" style="margin:0;flex:1">—</span><a id="b-csv" href="/api/csv" download><button>Descargar CSV</button></a></div>
+    <div class="card" style="flex:1;min-height:0;display:flex;flex-direction:column"><h2>Registro del motor</h2><pre class="log" id="log"></pre></div>
+  </div>
+
+  <!-- ===================== USRP: comprobar y actualizar la FPGA ===================== -->
+  <div class="tab" id="t-usrp" style="flex-direction:column;gap:14px;overflow:auto"></div>
+</main>
+
+<!-- Acceso privado (js/privado.js): cinco clics en el logo o Ctrl+Mayús+A. El permiso lo comprueba el servidor. -->
+<div class="priv" id="priv" hidden><div class="priv-caja card" role="dialog" aria-modal="true" aria-label="Acceso privado">
+  <div id="priv-login">
+    <h2>Acceso privado</h2>
+    <form id="priv-form"><label>Correo</label><input id="priv-correo" type="email" autocomplete="off" required>
+      <label>Contraseña</label><input id="priv-clave" type="password" autocomplete="off" required>
+      <div class="priv-b"><button class="prim" type="submit" id="priv-entrar">Entrar</button><button type="button" data-priv="cerrar">Cancelar</button></div></form>
+    <details style="margin-top:14px"><summary>Actualizar permisos de esta PC</summary>
+      <div class="nota">Elige el archivo de permisos que te envió el administrador principal.</div><input type="file" id="priv-importar" accept=".json" style="margin-top:8px"></details>
+  </div>
+  <div id="priv-panel" hidden>
+    <h2>Analizar una grabación <span class="der nota" id="priv-quien" style="margin:0"></span></h2>
+    <div id="f-archivo">
+        <label>Grabación (carpeta <span id="carpeta"></span>)</label>
+        <select id="archivo"></select>
+        <div class="fila">
+          <div><label>Desde el segundo</label><input id="t0" type="number" min="0" step="1"></div>
+          <div><label>Velocidad</label><select id="vel"><option value="1">Tiempo real (1×)</option><option value="2">2×</option><option value="0.5">0,5×</option><option value="0">Lo más rápido</option></select></div>
+        </div>
+        <div id="copia-box" class="nota" hidden></div>
+      </div>
+    <div class="nota" id="priv-canal"></div>
+    <div class="nota">La banda, el EARFCN y la posición del observador son los de la pantalla principal.</div>
+    <div class="priv-b"><button class="prim" id="priv-iniciar">Analizar grabación</button><button data-priv="cerrar">Volver</button><button class="peligro" data-priv="salir">Cerrar sesión</button></div>
+    <details id="priv-admins" hidden style="margin-top:16px"><summary>Cuentas con acceso</summary>
+      <div id="priv-cuentas" style="margin:8px 0"></div>
+      <label>Tu contraseña principal (para confirmar cualquier cambio)</label><input id="priv-principal" type="password" autocomplete="off">
+      <div class="fila"><div><label>Correo de la nueva cuenta</label><input id="priv-ncorreo" type="email" autocomplete="off"></div>
+        <div><label>Contraseña para esa cuenta</label><input id="priv-nclave" type="password" autocomplete="new-password"></div></div>
+      <div class="priv-b"><button data-priv="agregar">Agregar cuenta</button><button data-priv="exportar">Guardar archivo de permisos</button></div>
+      <div class="nota">Para que la cuenta nueva funcione en otra PC, envíale el archivo de permisos: se carga en «Actualizar permisos de esta PC».</div>
+      <label>Cambiar mi contraseña principal</label><div class="fila"><input id="priv-mclave" type="password" autocomplete="new-password" placeholder="Contraseña nueva"><button data-priv="clave">Cambiar</button></div>
+    </details>
+  </div>
+  <div class="error" id="priv-err" hidden></div><div class="nota ok" id="priv-ok" hidden></div>
+</div></div>
+
+<script src="/js/tabla.js"></script>
+<script src="/js/constelacion.js"></script>
+<script src="/js/ventanas.js"></script>
+<script src="/js/info.js"></script>
+<script src="/js/trama.js"></script>
+<script src="/js/usrp.js"></script>
+<script src="/js/privado.js"></script>
+<script>
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const SERIES=['--s1','--s2','--s3','--s4','--s5','--s6','--s7','--s8'].map(v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim());
+const css=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const OTROS=css('--otros');
+const TEMA={eje:css('--c-eje'), rej:css('--c-rej'), cero:css('--c-cero'), borde:css('--c-borde'), casc:css('--c-fondo-casc'), texto:css('--text'), fuente:'12px '+css('--fuente')};
+const colorPCI={};
+// color fijo por haz REAL (dio MIB), en orden de aparición; los demás en gris
+function real(pci){ const h=(estado.haces||{})[String(pci)]; return !!(h&&(h.mib_ok||h.mib_prb)); }
+function color(pci){ if(pci==null) return OTROS; if(!(pci in colorPCI)){ if(!real(pci)) return OTROS;
+  const usados=new Set(Object.values(colorPCI)); const libre=SERIES.find(c=>!usados.has(c)); if(!libre) return OTROS; colorPCI[pci]=libre; } return colorPCI[pci]; }
+const VENTANA=600;   // los gráficos muestran los últimos 10 min
+function liberarColores(){ if(!serie.length) return; const tf=Date.parse(serie[serie.length-1].t)/1000; const vivos=new Set();
+  for(let i=serie.length-1;i>=0;i--){ const p=serie[i]; if(tf-Date.parse(p.t)/1000>VENTANA) break; for(const c of p.c) if(c.pci!=null) vivos.add(String(c.pci)); }
+  for(const k of Object.keys(colorPCI)) if(!vivos.has(k)) delete colorPCI[k];
+  for(const p of serie) for(const c of p.c) if(c.pci!=null && vivos.has(String(c.pci))) color(c.pci); }
+const fmt=(v,d=1)=>v==null||isNaN(v)?'—':Number(v).toFixed(d).replace('.',',').replace('-','−');
+let estado={serie:[],n:0,haces:{}}, serie=[], cfg=null, ocupado=false; const cascada=[];
+const MAXP=3600;
+let ident=null;   // identificación eNB -> satélite (servidor)
+// colores por satélite (eNB): los mismos en la constelación, la pestaña «Satélites» y las tablas
+const colorENB={};
+function colEnb(e){ if(!(e in colorENB)){ const usados=new Set(Object.values(colorENB)); colorENB[e]=SERIES.find(c=>!usados.has(c))||OTROS; } return colorENB[e]; }
+Cons.colores(colEnb);
+function satDe(enb){ if(enb==null) return null; const e=ident&&ident.res? ident.res.enbs.find(x=>x.enb===+enb) : null;
+  if(!e||e.mejor==null){ const g=typeof satGuardado==='function'? satGuardado(enb) : null; return g? Object.assign({metodo:'sesiones guardadas'},g) : null; }
+  const c=e.candidatos.find(c=>c.norad===e.mejor); return c? {norad:c.norad, nombre:c.nombre, confianza:e.confianza, metodo:e.metodo, e} : null; }
+const CONF={alta:'ok',media:'w',baja:'mal'};
+function satHtml(enb){ const s=satDe(enb); if(!s) return '<span class="nd">—</span>';
+  return `${esc(s.nombre.replace(' [DTC]',''))} <span class="etq ${CONF[s.confianza]||''}" title="Confianza de la identificación (${esc(s.metodo)})">${s.confianza}</span>`; }
+
+// ---------- pestañas ----------
+function irTab(t){
+  document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('act',x.dataset.tab===t));
+  document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('act',x.id==='t-'+t));
+  $('#main').classList.toggle('ancho', t==='cons'||t==='usrp');
+  Cons.activar(t==='cons'); Usrp.activar(t==='usrp');
+  if(t==='sat'){ cargarHist(); Trama.pintar($('#trama'), estado.haces); } else if(t==='seg') dibujarTodo();
+  history.replaceState(null,'','#'+t);
+}
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>irTab(b.dataset.tab));
+
+// ---------- fuente / configuración ----------
+let fuente='usrp', tipo='satelital', BANDAS=[], UNSA=null, grabs=[];
+function ponerTipo(t){ tipo=t; document.querySelectorAll('#tipo button').forEach(x=>x.classList.toggle('act',x.dataset.v===t));
+  $('#ref-bloque').hidden=t!=='satelital'; $('#filtro-bloque').hidden=t!=='satelital'; actCanal(); }
+document.querySelectorAll('#tipo button').forEach(b=>b.onclick=()=>ponerTipo(b.dataset.v));
+$('#p-d2c').onclick=()=>{ $('#banda').value='2'; $('#earfcn').value='950'; $('#prb').value='0'; $('#ref_modo').value='auto'; ponerTipo('satelital'); cargarGrabaciones(); };
+$('#p-ter').onclick=()=>{ $('#banda').value='2'; $('#earfcn').value='1000'; $('#prb').value='0'; ponerTipo('terrestre'); cargarGrabaciones(); };
+const banda=()=>BANDAS.find(b=>b.banda===+$('#banda').value);
+function mhz(n){const b=banda(); return b? b.dl[0]+0.1*(n-b.earfcn[0]) : null;}
+const BW={6:1.4,15:3,25:5,50:10,75:15,100:20};
+// revisa banda / EARFCN / ancho: mismo criterio que el motor (referencia.revisar_canal)
+function revisarCanal(){ const b=banda(), n=+$('#earfcn').value, prb=+$('#prb').value, bw=BW[prb]||1.4;
+  if(!b) return {ok:false,txt:'Elige una banda.'};
+  if(!/^\d+$/.test($('#earfcn').value.trim())) return {ok:false,txt:`Escribe un EARFCN (banda ${b.banda}: ${b.earfcn[0]}–${b.earfcn[1]}).`};
+  if(n<b.earfcn[0]||n>b.earfcn[1]) return {ok:false,txt:`El EARFCN ${n} no es de la banda ${b.banda}: su bajada va de EARFCN ${b.earfcn[0]} a ${b.earfcn[1]} (${b.dl[0]}–${b.dl[1]} MHz).`};
+  const f=mhz(n), ul=f-(b.dl[0]-b.ul[0]);
+  if(f-bw/2<b.dl[0]-1e-6||f+bw/2>b.dl[1]+1e-6) return {ok:false,txt:`Un canal de ${fmt(bw,bw%1?1:0)} MHz en ${fmt(f,1)} MHz se sale de la bajada de la banda ${b.banda} (${b.dl[0]}–${b.dl[1]} MHz).`};
+  if(!prb) return {ok:true,f,ul,bw,txt:`✓ Bajada ${fmt(f,1)} MHz · subida ${fmt(ul,1)} MHz · dentro de la banda ${b.banda}. `+(tipo==='terrestre'?'El ancho lo dirá el MIB de la primera celda (los primeros segundos se usa solo el centro).':'Se empieza con 5 MHz (25 PRB, el ancho de la D2C) y el MIB de la primera celda lo confirma o lo cambia.')};
+  return {ok:true,f,ul,bw,txt:`✓ Bajada ${fmt(f,1)} MHz (canal ${fmt(f-bw/2,2)}–${fmt(f+bw/2,2)} MHz) · subida ${fmt(ul,1)} MHz · dentro de la banda ${b.banda}.`}; }
+function actCanal(){ const r=revisarCanal(), m=$('#ref_modo').value; $('#ref_n').disabled=m!=='fijo';
+  let t=r.txt, cls=r.ok?'ok':'mal';
+  if(r.ok && fuente==='archivo'){ const g=grabs.find(g=>g.ruta===$('#archivo').value);
+    if(g&&g.fc_mhz){ const lo=g.fc_mhz-g.fs_msps/2, hi=g.fc_mhz+g.fs_msps/2;
+      if(r.f-0.54<lo||r.f+0.54>hi){ t+=` ✗ La grabación elegida (${fmt(lo,1)}–${fmt(hi,1)} MHz) no contiene este canal.`; cls='mal'; }
+      else if(r.f-r.bw*0.45<lo||r.f+r.bw*0.45>hi) t+=` Aviso: la grabación (${fmt(lo,1)}–${fmt(hi,1)} MHz) corta parte del canal; el centro (PSS/SSS/MIB) está completo.`; } }
+  if(r.ok && fuente==='usrp' && r.f<1200) t+=' Aviso: comprueba que la tarjeta del X300 baje a esta frecuencia (la CBX empieza en 1,2 GHz).';
+  for(const q of ['#canal-info','#priv-canal']){ const e=$(q); e.textContent=t; e.className='nota '+cls; }
+  $('#ref-nota').textContent= tipo==='terrestre'? 'Celda terrestre: no hace falta referencia (la celda está quieta; su CFO es el error del propio receptor).'
+    : 'La referencia es una celda terrestre (quieta) que sirve para descontar el error del oscilador del receptor. En automático se elige sola. Ver «Referencia terrestre» más abajo.';
+  $('#b-ini').disabled=$('#priv-iniciar').disabled=ocupado||!r.ok; pintarCopia(); return r; }
+['earfcn','ref_n'].forEach(i=>$('#'+i).oninput=actCanal); $('#ref_modo').onchange=actCanal;
+$('#banda').onchange=()=>{const b=banda(); if(b){const n=+$('#earfcn').value; if(!(n>=b.earfcn[0]&&n<=b.earfcn[1])) $('#earfcn').value=Math.round((b.earfcn[0]+b.earfcn[1])/2);} actCanal(); cargarGrabaciones();};
+$('#prb').onchange=()=>{actCanal(); cargarGrabaciones();}; $('#earfcn').onchange=cargarGrabaciones;
+$('#archivo').onchange=()=>{actCanal(); pintarCopia();};
+function refEarfcn(){const m=$('#ref_modo').value; if(tipo==='terrestre') return 0; return m==='auto'?-1:(m==='no'?0:+$('#ref_n').value);}
+async function api(ruta, body){
+  const h=Priv.cabecera(); const r=await fetch(ruta, body? {method:'POST',headers:{'Content-Type':'application/json',...h},body:JSON.stringify(body)}:{headers:h});
+  const d=await r.json().catch(()=>({error:'respuesta inválida'})); if(!r.ok) throw new Error(d.error||r.statusText); return d;}
+async function cargarBandas(){ const d=await api('/api/bandas'); BANDAS=d.bandas; UNSA=d.unsa;
+  $('#banda').innerHTML=BANDAS.map(b=>`<option value="${b.banda}">B${b.banda} · bajada ${b.dl[0]}–${b.dl[1]} MHz · EARFCN ${b.earfcn[0]}–${b.earfcn[1]}</option>`).join(''); }
+function cargarCfg(c){
+  cfg=c;
+  for(const k of ['banda','earfcn','usrp_args','ganancia','nf_db','prb','filtro']) $('#'+k).value=c[k];
+  $('#cal_db').value=c.cal_db??''; const r=+c.ref_earfcn; $('#ref_modo').value=r<0?'auto':(r===0?'no':'fijo'); $('#ref_n').value=r>0?r:'';
+  $('#antena').value=c.antena; ponerTipo(c.tipo||'satelital');
+}
+async function cargarGrabaciones(){
+  if(!Priv.dentro()){ actCanal(); return; }
+  const q=`?banda=${+$('#banda').value||2}&earfcn=${+$('#earfcn').value||0}&prb=${+$('#prb').value||25}`;
+  const l=await api('/api/grabaciones'+q).catch(()=>[]); grabs=l; const s=$('#archivo'), ant=s.value; s.innerHTML='';
+  if(!l.length) s.innerHTML='<option value="">(no hay grabaciones .iq)</option>';
+  for(const g of l){const o=document.createElement('option'); o.value=g.ruta;
+    o.textContent=`${g.copia_de?'⚡ ':''}${g.cubre?(g.completo?'':'◐ '):'✗ '}${g.nombre} · ${g.fc_mhz?fmt(g.fc_mhz,2)+' MHz':''} ${g.fs_msps?fmt(g.fs_msps,2)+' Msps':''} · ${g.dur_s||'?'} s · ${fmt(g.gb,1)} GB`;
+    o.title=g.cubre?(g.completo?'Contiene el canal completo':'Contiene el centro del canal pero corta sus bordes'):'No contiene este EARFCN';
+    o.disabled=!g.cubre; s.appendChild(o);}
+  if(ant && l.some(g=>g.ruta===ant&&g.cubre)) s.value=ant; else if(cfg && cfg.archivo && l.some(g=>g.ruta===cfg.archivo&&g.cubre)) s.value=cfg.archivo;
+  else {const p=l.find(g=>g.cubre); if(p) s.value=p.ruta;}
+  actCanal(); pintarCopia();
+}
+// ---------- copia rápida: la grabación pide más MB/s de los que da el HDD ----------
+var DISCO_MB_S=50;   // lo que da el HDD en las zonas lentas (medido: 48–100 MB/s)
+var copiaEst={};
+function pintarCopia(){ const box=$('#copia-box'); if(fuente!=='archivo'){box.hidden=true; return;}
+  const g=grabs.find(g=>g.ruta===$('#archivo').value); if(!g){box.hidden=true; return;}
+  const corre=copiaEst.corriendo, mia=copiaEst.ruta===g.ruta;
+  let h='';
+  if(g.copia_de) h=`⚡ <b>Copia rápida</b> de ${esc(g.copia_de)}: lee ${g.mb_s} MB/s (la original, ${Math.round(g.mb_s*15.36/g.fs_msps)} aprox.). Mismo canal y misma referencia (EARFCN ${g.ref_earfcn||'—'}); la cascada se ve más angosta.`;
+  else if(corre&&mia) h=`Creando copia rápida… <b>${fmt(copiaEst.pct||0,0)} %</b>${copiaEst.resta_s!=null?` · faltan ~${Math.ceil(copiaEst.resta_s/60)} min`:''}<br><span class="nd">${esc(copiaEst.txt||'')}</span> <button class="tbl-b" id="copia-x">Cancelar</button>`;
+  else if(g.tiene_copia){ const c=grabs.find(x=>x.copia_de===g.nombre); h=`Esta grabación tiene <b>copia rápida</b> (${c?c.mb_s:'?'} MB/s en vez de ${g.mb_s}). <button class="tbl-b" id="copia-usar">Usar la copia rápida</button>`; }
+  else if(g.mb_s>DISCO_MB_S*0.9) h=`Esta grabación pide <b>${g.mb_s} MB/s</b> y el disco (HDD) da ~${DISCO_MB_S} en sus zonas lentas: irá algo más lento que el tiempo real. Una <b>copia rápida</b> guarda solo el canal y la referencia (~${fmt(g.gb*0.62,1)} GB, se crea una vez en ~5 min, la original no se toca). <button class="tbl-b" id="copia-crear" ${corre?'disabled':''}>Crear copia rápida</button>`
+      +(copiaEst.fase==='error'&&mia?`<br><span class="mal">${esc(copiaEst.txt||'')}</span>`:'');
+  box.hidden=!h; box.innerHTML=h;
+  const b1=$('#copia-crear'); if(b1) b1.onclick=async()=>{ try{ copiaEst=await api('/api/copia_rapida',{ruta:g.ruta,banda:$('#banda').value,earfcn:$('#earfcn').value,tipo}); pintarCopia(); sondearCopia(); }catch(e){ copiaEst={fase:'error',ruta:g.ruta,txt:e.message}; pintarCopia(); } };
+  const b2=$('#copia-usar'); if(b2) b2.onclick=()=>{ const c=grabs.find(x=>x.copia_de===g.nombre); if(c){ $('#archivo').value=c.ruta; actCanal(); pintarCopia(); } };
+  const b3=$('#copia-x'); if(b3) b3.onclick=async()=>{ copiaEst=await api('/api/copia_rapida',{cancelar:true}); pintarCopia(); };
+}
+var tCopia=null;
+async function sondearCopia(){ clearTimeout(tCopia); if(!Priv.dentro()) return; const antes=!!copiaEst.corriendo; try{ copiaEst=await api('/api/copia_rapida'); }catch(e){}
+  if(antes&&copiaEst.fase==='fin'){ await cargarGrabaciones(); const c=grabs.find(x=>x.ruta===copiaEst.destino); if(c){ $('#archivo').value=c.ruta; actCanal(); } }
+  pintarCopia(); if(copiaEst.corriendo) tCopia=setTimeout(sondearCopia,2000); }
+function leerForm(){return {fuente, tipo, archivo:$('#archivo').value, t0:$('#t0').value, vel:$('#vel').value, banda:$('#banda').value,
+  earfcn:$('#earfcn').value.trim(), prb:$('#prb').value, filtro:$('#filtro').value, ref_earfcn:refEarfcn(), nf_db:String($('#nf_db').value).replace(',','.'),
+  cal_db:String($('#cal_db').value).replace(',','.').replace('−','-'), usrp_args:$('#usrp_args').value, ganancia:$('#ganancia').value,
+  antena:$('#antena').value};}
+function err(id,t){const e=$(id); e.hidden=!t; e.textContent=t||'';}
+async function iniciarCon(f, donde){err(donde); try{ await api('/api/iniciar',Object.assign(leerForm(),{fuente:f})); serie=[]; cascada.length=0; versionCasc++; estado.n=0; ident=null; for(const k in colorPCI) delete colorPCI[k]; poll(); return true; }catch(e){err(donde,e.message); return false;} }
+$('#b-ini').onclick=()=>iniciarCon('usrp','#err-f');
+$('#b-det').onclick=async()=>{ try{ await api('/api/detener',{}); }catch(e){err('#err-f',e.message);} };
+// grados: decimal (−16.4053, también con coma) o grados/minutos/segundos con N/S/E/W/O (16°24'19"S, 16 24 19 S)
+function grados(txt, eje){ let t=String(txt||'').trim().replace(/−/g,'-').replace(/,/g,'.'); if(!t) return null;
+  if(/^[-+]?\d+(\.\d+)?$/.test(t)) return +t;
+  const m=t.toUpperCase().match(/^([-+])?\s*(\d+(?:\.\d+)?)\s*[°º:\s]\s*(?:(\d+(?:\.\d+)?)\s*['′:\s]?\s*)?(?:(\d+(?:\.\d+)?)\s*(?:"|″|''|)\s*)?([NSEWO])?$/);
+  if(!m) return NaN; let v=+m[2]+(m[3]?+m[3]/60:0)+(m[4]?+m[4]/3600:0);
+  if(m[1]==='-'||m[5]==='S'||m[5]==='W'||m[5]==='O') v=-v; if(m[5]&&((eje==='lat')!==('NS'.includes(m[5])))) return NaN; return v; }
+function convGrados(){ for(const [id,eje,lim] of [['lat','lat',90],['lon','lon',180]]){ const v=grados($('#'+id).value,eje), e=$('#'+id+'-conv');
+  if(v==null){e.textContent=''; continue;} if(isNaN(v)||Math.abs(v)>lim){e.textContent=`No se entiende: usa grados decimales (p. ej. ${eje==='lat'?'−16.4053':'−71.5246'}).`; e.className='nota mal'; continue;}
+  const a=Math.abs(v), g=Math.floor(a), mi=Math.floor((a-g)*60), se=((a-g)*60-mi)*60;
+  e.textContent=`= ${fmt(v,5)}° = ${g}°${mi}'${se.toFixed(1)}" ${eje==='lat'?(v<0?'S':'N'):(v<0?'O':'E')}`; e.className='nota'; } }
+$('#lat').oninput=convGrados; $('#lon').oninput=convGrados;
+$('#b-obs').onclick=async()=>{err('#err-o'); const lat=grados($('#lat').value,'lat'), lon=grados($('#lon').value,'lon');
+  if(lat==null||lon==null||isNaN(lat)||isNaN(lon)){ err('#err-o','Escribe latitud y longitud en grados decimales (p. ej. −16.4053 y −71.5246).'); return; }
+  try{ const o=await api('/api/observador',{lat,lon,alt:String($('#alt').value).replace(',','.')}); mostrarObs(o); await api('/api/config',leerForm()); }catch(e){err('#err-o',e.message);} };
+$('#b-unsa').onclick=async()=>{err('#err-o'); try{ const o=await api('/api/observador',{unsa:true}); mostrarObs(o); }catch(e){err('#err-o',e.message);} };
+let obs=null;
+function mostrarObs(o){ if(!o) return; obs=o; $('#lat').value=o.lat; $('#lon').value=o.lon; $('#alt').value=Math.round(o.alt||0); convGrados();
+  $('#obs-fuente').textContent=o.fuente? 'Guardada: '+o.fuente : ''; Cons.obs(o); Cons.info(); }
+
+// ---------- sondeo ----------
+// Un solo sondeo a la vez: con setInterval, si la página iba lenta se acumulaban peticiones en vuelo, cada una
+// añadía los MISMOS puntos a la serie (duplicados) y redibujaba todo → más lenta → más peticiones (bola de nieve).
+let sondeando=false, versionCasc=0;
+async function poll(){
+  if(sondeando) return; sondeando=true;
+  try{
+    const d=await api('/api/estado?desde='+(estado.n||0));
+    if(d.n < (estado.n||0)) {serie=[]; cascada.length=0; versionCasc++;}        // motor reiniciado
+    else if(d.n===estado.n && d.serie.length && serie.length && serie[serie.length-1].t===d.serie[d.serie.length-1].t) d.serie=[];   // ya los tenía
+    if(!cfg) {await cargarBandas(); cargarCfg(d.config); await cargarGrabaciones(); sondearCopia();}
+    const nuevo=d.serie.length>0 || (d.cascada||[]).length>0 || d.corriendo!==estado.corriendo || !pintadoUnaVez;
+    for(const p of d.serie){ serie.push(p); } if(serie.length>MAXP) serie.splice(0,serie.length-MAXP);
+    // cascada: como mucho 256 columnas (máximo de cada grupo de bins: no se pierde una portadora estrecha). Es solo para
+    // ver; las medidas usan la señal completa en el motor
+    for(const c of d.cascada||[]){ c.filas=c.filas.map(reducirBins); cascada.push(c); versionCasc++; } if(cascada.length>150) cascada.splice(0,cascada.length-150);
+    d.nuevo=nuevo; estado=d;
+    if(!obs && d.observador) mostrarObs(d.observador);
+    if(d.ultimo) Cons.sesion(d.ultimo.t_utc, d.corriendo);
+    pintar(d);
+  }catch(e){ $('#pilltxt').textContent='Sin conexión'; }
+  sondeando=false;
+}
+let pintadoUnaVez=false;
+function reducirBins(f){ const N=256; if(f.length<=N) return f; const k=f.length/N, o=new Array(N);
+  for(let i=0;i<N;i++){ let m=-1e9; for(let j=Math.floor(i*k), e=Math.floor((i+1)*k); j<e; j++) if(f[j]>m) m=f[j]; o[i]=m; } return o; }
+setInterval(()=>{ if(!document.hidden) poll(); },1000); poll();
+// identificación eNB -> satélite: cada 10 s si hay sesión
+let tIdent=0;
+async function pedirIdent(forzar){ if(!forzar && Date.now()-tIdent<10000) return; tIdent=Date.now();
+  try{ ident=forzar? await api('/api/cons/identificar',{}) : await api('/api/cons/identificar'); }catch(e){ return; }
+  Cons.identificacion(ident.res); pintarIdent(); }
+setInterval(()=>{ if(serie.length) pedirIdent(); },2000);
+
+function pintar(d){
+  ocupado=d.corriendo;
+  $('#pill').classList.toggle('running',ocupado);
+  const u=d.ultimo;
+  const ter=(d.inicio&&d.inicio.celda)==='terrestre';
+  $('#pilltxt').textContent= ocupado ? (u? `Siguiendo · ${(u.celdas||[]).filter(c=>c.pci!=null&&!c.espuria).length} ${ter?'celda(s)':'haz(es)'}`+(u.ritmo_x?` · ${fmt(u.ritmo_x,2)}× tiempo real`:'') : 'Arrancando…') : (u? 'Terminado':'Detenido');
+  $('#b-det').disabled=!ocupado; actCanal(); $('#fpga-aviso').hidden=ocupado||!d.fpga_distinta;
+  if(d.inicio && d.inicio.duracion && u){ $('#barra').hidden=false; const t0=(d.cfg&&+d.cfg.t0)||0; $('#barra div').style.width=Math.min(100,100*(u.seg+t0)/d.inicio.duracion)+'%'; } else $('#barra').hidden=true;
+  if(u){
+    $('#hora').textContent=u.t_utc.slice(11,19)+' UTC'+(d.inicio&&d.inicio.duracion?` · s ${u.seg+((d.cfg&&+d.cfg.t0)||0)}`:'');
+    const r=u.ref||{}; $('#r-pci').textContent=r.pci??'—';
+    $('#r-earfcn').textContent= r.earfcn!=null? `EARFCN ${r.earfcn} (${fmt(r.f_mhz,1)} MHz)${r.modo==='auto'?' · elegida sola':''}` : (r.modo==='no'?'ninguna':'buscando…');
+    $('#r-estado').innerHTML= ter? '<span class="etq">no aplica (celda terrestre)</span>' : (r.modo==='no'? '<span class="etq w">sin referencia</span>' : (r.pci!=null? '<span class="etq ok">confirmada</span>' : '<span class="etq w">buscando</span>'));
+    const k=u.cal||{}; $('#r-cal').textContent= k.cal_db==null? '—' : `${k.cal_db>0?'+':''}${fmt(k.cal_db,1)} dB (${k.modo}${k.modo!=='manual'?', NF '+fmt(k.nf_db,1)+' dB':''})`+(k.piso_sobre_termico_db>1?` · piso ahora +${fmt(k.piso_sobre_termico_db,1)} dB (otros haces)`:'');
+    $('#r-cfo').textContent=r.cfo_hz==null?'—':`${fmt(r.cfo_hz,0)} Hz (${fmt(r.ppm,3)} ppm)`;
+    $('#r-der').textContent=r.deriva_us_s==null?'—':`${fmt(r.deriva_us_s,3)} µs/s`;
+    const lect=u.lectura_s||0, calc=u.proceso_s||0;
+    $('#r-proc').textContent=`${fmt(calc,2)} s de cálculo`+(lect>0.05?` + ${fmt(lect,2)} s de disco`:'')+(u.ritmo_x?` · ${fmt(u.ritmo_x,2)}× tiempo real`:'')+(u.overflows?` · ${u.overflows} overflows`:'')+(u.perdidos?` · ${u.perdidos} bloques perdidos`:'');
+    $('#r-proc').title= lect>calc&&lect>0.9 ? 'El disco no da abasto: la grabación se lee más lento que el tiempo real. Con el X300 en vivo no hay disco: solo cuenta el cálculo.' : 'Si el cálculo pasa de 1 s por segundo, en vivo se perderían bloques.';
+    $('#cortes').textContent=(u.espectro&&u.espectro.cortes_mhz.length)? 'filtro: borra '+u.espectro.cortes_mhz.map(c=>`${fmt(c[0],2)}…${fmt(c[1],2)} MHz del centro`).join(', ') : 'filtro: sin cortes';
+  }
+  pintarCeldas(u?u.celdas||[]:[], d.haces||{});
+  pintarEventos(d.eventos||[]);
+  $('#log').textContent=(d.logs||[]).join('\n');
+  $('#csvtxt').textContent=d.csv? 'Registro de esta sesión: '+d.csv : 'Todavía no hay registro.';
+  $('#h-titulo').textContent= ter? 'Señal recibida por eNB (estación base)' : 'Señal recibida por satélite (eNB)';
+  if($('#t-sat').classList.contains('act') && Date.now()-histT>5000) cargarHist();
+  if(d.nuevo){ liberarColores(); dibujarTodo(); pintadoUnaVez=true; }
+  if(window.Trama && !$('#t-sat').hidden && $('#t-sat').classList.contains('act')) Trama.pintar($('#trama'), d.haces);
+}
+
+// ---------- eventos: línea de tiempo con filtros ----------
+let evFiltro='todos', evUlt=[];
+const EV_T={haz:['haz','Haz'],perdida:['haz','Haz'],sib1:['ident','SIB1'],tac:['tac','TAC'],prb:['ident','Ancho'],ref_ok:['ref','Ref.'],ref_perdida:['ref','Ref.'],inicio:['sis','Inicio'],fin:['sis','Fin']};
+const EV_G={haz:['haz','perdida'],ident:['sib1','tac','prb'],ref:['ref_ok','ref_perdida'],sis:['inicio','fin']};
+document.querySelectorAll('#ev-filtros button').forEach(b=>b.onclick=()=>{ evFiltro=b.dataset.v; document.querySelectorAll('#ev-filtros button').forEach(x=>x.classList.toggle('act',x===b)); pintarEventos(evUlt); });
+function evTexto(e){
+  const P=pci=>`<b style="color:${color(pci)===OTROS?'inherit':color(pci)}">PCI ${pci??'?'}</b>`;
+  switch(e.tipo){
+    case 'haz': return `${P(e.pci)} ${e.anterior!=null?'reemplaza al PCI '+e.anterior:'aparece'} <span class="nd">· CFO ${fmt(e.cfo_hz,0)} Hz</span>`;
+    case 'perdida': return `${P(e.pci)} se fue`;
+    case 'sib1': { const r=e.res; if(!r.sib1_ok) return `${P(e.pci)} <span class="nd">${r.mib_ok||r.mib_prb?'MIB sí, SIB1 todavía no':'sin MIB (¿falsa?)'}</span>`;
+      const sat=satDe(r.enb); return `${P(e.pci)} → <b>eNB ${r.enb}</b>${sat?` = ${esc(sat.nombre.replace(' [DTC]',''))}`:''} <span class="nd">· PLMN ${(r.plmn||[]).map(p=>p.mcc+'-'+p.mnc).join(',')} · TAC ${r.tac} · celda ${r.celda}</span>`; }
+    case 'tac': return `${P(e.pci)}: TAC <b>${e.antes} → ${e.ahora}</b>`;
+    case 'prb': return `Ancho de banda del MIB: <b>${fmt(e.bw_mhz,e.bw_mhz%1?1:0)} MHz</b> <span class="nd">(${e.prb} PRB)</span>`;
+    case 'ref_ok': return `Referencia terrestre: <b>EARFCN ${e.earfcn}</b>, PCI ${e.pci}`;
+    case 'ref_perdida': return `<b style="color:var(--warn)">Se perdió la referencia EARFCN ${e.earfcn}</b>: buscando otra`;
+    case 'inicio': return `${esc(e.fuente)} · B${e.banda} EARFCN ${e.earfcn} <span class="nd">(${fmt(e.fc_mhz,1)} MHz, ${e.bw_mhz?fmt(e.bw_mhz,e.bw_mhz%1?1:0)+' MHz':'ancho automático'}) · celda ${e.celda||'satelital'}</span>`;
+    case 'fin': return e.error? `<b style="color:var(--err)">${e.error==='usrp'?(estado.fpga_distinta?'La FPGA del X300 es de otra versión de UHD: actualízala en la pestaña «USRP»':'No se pudo abrir el X300'):(e.error==='canal'?esc(e.detalle||'Canal no válido'):'No se pudo cargar UHD')}</b> <span class="nd">(ver «Registro»)</span>` : 'Fin del seguimiento';
+  } return null; }
+function pintarEventos(lista){
+  evUlt=lista; const vis=lista.filter(e=>EV_T[e.tipo]&&(evFiltro==='todos'||EV_G[evFiltro].includes(e.tipo))).slice().reverse();
+  $('#ev-n').textContent=lista.length? `${vis.length} de ${lista.length}`:'';
+  const html=vis.map(e=>{ const [cl,et]=EV_T[e.tipo], h=(e.t_utc||e.res?.t_utc||'').slice(11,19), x=evTexto(e); if(x==null) return '';
+    const sinSib=e.tipo==='sib1'&&!e.res.sib1_ok;
+    return `<div class="ev"><span class="h">${h||''}</span><span class="t ${e.tipo==='fin'&&e.error?'err':(sinSib?'sis':cl)}">${sinSib?(e.res.mib_ok||e.res.mib_prb?'MIB':'Sin MIB'):et}</span><span class="x">${x}</span></div>`; }).join('');
+  const box=$('#eventos'); if(box._h!==html){ box.innerHTML=html||'<div class="ev-vacio">Sin eventos todavía.</div>'; box._h=html; } }
+
+// ---------- tablas de celdas ----------
+const hhmmss=t=>t?t.slice(11,19):'—';
+function bwTxt(prb, prbCfg){ if(prb==null) return '<span class="nd">—</span>'; const t=`${fmt(BW[prb]??prb*0.2,BW[prb]%1?1:0)} MHz`;
+  return prbCfg&&prb!==prbCfg? `<span style="color:var(--warn)" title="El MIB dice ${prb} PRB y estás extrayendo ${prbCfg} PRB: cambia el ancho de banda a ${t}">${t} ⚠</span>` : t; }
+function estadoCelda(c,h){ return c.espuria? '<span class="etq w" title="Posible falsa detección: nunca dio MIB y su Doppler no cambia (un satélite siempre lo cambia)">¿falsa?</span>' : (h.sib1_ok? '<span class="etq ok">SIB1</span>' : (c.pci==null?'<span class="etq">PSS</span>':((h.mib_ok||h.mib_prb)?'<span class="etq">MIB</span>':'<span class="etq">PCI</span>'))); }
+const estadoTxt=(c,h)=>c.espuria?'¿falsa?':(h.sib1_ok?'SIB1':(c.pci==null?'PSS':((h.mib_ok||h.mib_prb)?'MIB':'PCI')));
+const H_=c=>(estado.haces||{})[String(c.pci)]||{};
+const pciHtml=pci=>`<span class="sw" style="background:${pci!=null&&real(pci)?color(pci):'transparent'}"></span>${pci??'…'}`;
+const segG=s=>{const ini=estado.inicio||{}, t0g=(estado.cfg&&+estado.cfg.t0)||0; return s!=null&&ini.duracion? s+t0g : null;};
+const tbAhora=new Tabla('#tb-ahora',{ id:'celdas_ahora2', clave:c=>c.id??('p'+c.pci), orden:{k:'pci',dir:1}, altoMax:340,
+  vacio:'Sin celdas en el último segundo.', claseFila:c=>c.espuria?'esp':'',
+  alClic:c=>{ selPCI=c&&c.pci!=null?c.pci:null; pintarDetalle(); },
+  conjuntos:{ 'Esencial':['hora','pci','enb','sat','tac','plmn','rsrp','snr','dop','estado'], 'Radio':['hora','pci','rsrp','rsrq','rssi','snr','dop','deriva','estado'], 'Identidad':['hora','pci','eci','enb','sat','celda','tac','plmn','banda','earfcn','bw','estado'] },
+  columnas:[
+    {k:'pci',t:'PCI (haz)',izq:true,fija:true,valor:c=>c.pci,html:c=>pciHtml(c.pci),d:'Identidad física de la celda (PSS/SSS). En la D2C cada haz es una celda con su PCI.'},
+    {k:'hora',t:'Hora',u:'UTC',izq:true,valor:c=>c.t_utc,html:c=>hhmmss(c.t_utc)+(segG(c.seg)!=null?` <span class="nd">s ${segG(c.seg)}</span>`:'')},
+    {k:'eci',t:'Cell ID',tipo:'num',valor:c=>c.eci??H_(c).eci,d:'ECI de 28 bits (el que muestra el teléfono) = eNB × 256 + celda local'},
+    {k:'enb',t:'eNB',tipo:'num',valor:c=>c.enb??H_(c).enb,html:c=>{const e=c.enb??H_(c).enb; return e==null?'<span class="nd">—</span>':`<span class="sw" style="background:${colEnb(String(e))}"></span>${e}`;},d:'En la D2C, el eNB es el satélite'},
+    {k:'sat',t:'Satélite (probable)',izq:true,valor:c=>satDe(c.enb??H_(c).enb)?.nombre,html:c=>satHtml(c.enb??H_(c).enb),d:'Satélite DTC que mejor explica la señal de ese eNB (elementos orbitales oficiales + Doppler residual)'},
+    {k:'celda',t:'Celda local',tipo:'num',valor:c=>c.celda??H_(c).celda,d:'Número de celda dentro del eNB (Cell ID mod 256). No es el PCI.',oculta:true},
+    {k:'tac',t:'TAC',tipo:'num',valor:c=>c.tac??H_(c).tac},
+    {k:'plmn',t:'PLMN',izq:true,valor:c=>c.plmn},
+    {k:'banda',t:'Banda',tipo:'num',valor:()=>(estado.inicio||{}).banda},
+    {k:'earfcn',t:'EARFCN',tipo:'num',valor:()=>(estado.inicio||{}).earfcn,d:'EARFCN de bajada'},
+    {k:'bw',t:'BW',valor:c=>c.mib_prb??H_(c).mib_prb,html:c=>bwTxt(c.mib_prb??H_(c).mib_prb,(estado.inicio||{}).prb),d:'Ancho de banda del MIB'},
+    {k:'rsrp',t:'RSRP',u:'dBm',tipo:'num',dec:1,valor:c=>c.rsrp_dbm},
+    {k:'rsrq',t:'RSRQ',u:'dB',tipo:'num',dec:1,valor:c=>c.rsrq_db},
+    {k:'rssi',t:'RSSI',u:'dBm',tipo:'num',dec:1,valor:c=>c.rssi_dbm,oculta:true},
+    {k:'snr',t:'SNR',u:'dB',tipo:'num',dec:1,valor:c=>c.snr_db,d:'Satelital: SINR medida con la PSS (los demás haces cuentan como interferencia). Terrestre: RSRP sobre el ruido térmico.'},
+    {k:'dop',t:'Doppler res.',u:'Hz',tipo:'num',dec:0,valor:c=>c.cfo_corr_hz??c.cfo_hz,d:'Doppler residual (lo que queda tras la precompensación del satélite), corregido con la referencia terrestre'},
+    {k:'deriva',t:'Deriva',u:'µs/s',tipo:'num',dec:3,valor:c=>c.deriva_corr_us_s,oculta:true},
+    {k:'desde',t:'Visto desde',u:'UTC',izq:true,valor:c=>c.desde,html:c=>hhmmss(c.desde)},
+    {k:'estado',t:'Estado',izq:true,valor:c=>estadoTxt(c,H_(c)),html:c=>estadoCelda(c,H_(c)),d:'SIB1 = identidad completa; MIB = celda real sin SIB1 todavía; PCI = solo PSS/SSS'},
+  ]});
+const tbSesion=new Tabla('#tb-sesion',{ id:'celdas_sesion', clave:r=>r.pci+'_'+r.desde, orden:{k:'desde',dir:1}, altoMax:320, claseFila:r=>r.esp?'esp':'',
+  alClic:r=>{ selPCI=r?r.pci:null; pintarDetalle(); },
+  conjuntos:{'Esencial':['pci','enb','sat','tac','desde','hasta','dur','rsrp','snr','estado']},
+  columnas:[
+    {k:'pci',t:'PCI (haz)',izq:true,fija:true,valor:r=>r.pci,html:r=>pciHtml(r.pci)},
+    {k:'eci',t:'Cell ID',tipo:'num',valor:r=>H_(r).eci,oculta:true},
+    {k:'enb',t:'eNB',tipo:'num',valor:r=>H_(r).enb,html:r=>{const e=H_(r).enb; return e==null?'<span class="nd">—</span>':`<span class="sw" style="background:${colEnb(String(e))}"></span>${e}`;}},
+    {k:'sat',t:'Satélite (probable)',izq:true,valor:r=>satDe(H_(r).enb)?.nombre,html:r=>satHtml(H_(r).enb)},
+    {k:'celda',t:'Celda local',tipo:'num',valor:r=>H_(r).celda,oculta:true},
+    {k:'tac',t:'TAC',tipo:'num',valor:r=>H_(r).tac},
+    {k:'plmn',t:'PLMN',izq:true,valor:r=>(H_(r).plmn||[]).map(p=>p.mcc+'-'+p.mnc).join(',')||null},
+    {k:'bw',t:'BW',valor:r=>H_(r).mib_prb,html:r=>bwTxt(H_(r).mib_prb,(estado.inicio||{}).prb),oculta:true},
+    {k:'desde',t:'Desde',u:'UTC',izq:true,valor:r=>r.desde,html:r=>hhmmss(r.desde)},
+    {k:'hasta',t:'Hasta',u:'UTC',izq:true,valor:r=>r.hasta,html:r=>hhmmss(r.hasta)},
+    {k:'segs',t:'Segundo de la grabación',izq:true,oculta:true,valor:r=>segG(r.s0),html:r=>segG(r.s0)!=null?`${segG(r.s0)}–${segG(r.s1)}`:'<span class="nd">—</span>'},
+    {k:'dur',t:'Duración',u:'s',tipo:'num',valor:r=>r.n},
+    {k:'rsrp',t:'RSRP máx',u:'dBm',tipo:'num',dec:1,valor:r=>r.rsrp},
+    {k:'snr',t:'SNR máx',u:'dB',tipo:'num',dec:1,valor:r=>r.snr},
+    {k:'estado',t:'Estado',izq:true,valor:r=>estadoTxt({espuria:r.esp,pci:r.pci},H_(r)),html:r=>estadoCelda({espuria:r.esp,pci:r.pci},H_(r))},
+  ]});
+function pintarCeldas(cs){
+  tbAhora.datos(cs.slice());
+  const por={};
+  for(const p of serie) for(const c of p.c){ if(c.pci==null) continue; let r=por[c.pci];
+    // un PCI puede volver más tarde (otro haz/satélite): tramo nuevo si hay un hueco de más de 30 s
+    if(r && Date.parse(p.t)-Date.parse(r.hasta)>30000){ por[c.pci+'_'+r.desde]=r; r=null; }
+    if(!r) r=por[c.pci]={pci:c.pci,desde:p.t,hasta:p.t,s0:p.seg,s1:p.seg,n:0,rsrp:null,snr:null,esp:false};
+    r.hasta=p.t; r.s1=p.seg; r.n++; r.esp=!!c.espuria;
+    if(c.rsrp_dbm!=null) r.rsrp=Math.max(r.rsrp??-999,c.rsrp_dbm); if(c.snr_db!=null) r.snr=Math.max(r.snr??-999,c.snr_db); }
+  const filas=Object.values(por);
+  const haces=estado.haces||{}, reales=filas.filter(r=>(haces[String(r.pci)]||{}).mib_ok);
+  $('#ses-res').textContent=filas.length? `${new Set(filas.map(r=>r.pci)).size} PCI · ${new Set(reales.map(r=>r.pci)).size} con MIB · ${new Set(reales.map(r=>(haces[String(r.pci)]||{}).enb).filter(e=>e!=null)).size} eNB`:'';
+  tbSesion.datos(filas);
+  if(selPCI!=null) pintarDetalle();
+}
+// ---------- detalle de una celda (clic en una fila) ----------
+let selPCI=null, detMet='rsrp_dbm';
+document.querySelectorAll('#det-met button').forEach(b=>b.onclick=()=>{detMet=b.dataset.v; document.querySelectorAll('#det-met button').forEach(x=>x.classList.toggle('act',x===b)); pintarDetalle();});
+// banda y EARFCN de la sesión (los de la configuración), confirmados con el SIB1 si ya se decodificó
+function canalDet(h){ const i=estado.inicio||{}; if(i.banda==null) return [];
+  const sb=(h.trama||{}).freq_band, ul=i.banda<33&&i.earfcn!=null? i.earfcn+18000 : null;
+  return [['Banda',`B${i.banda}`+(sb!=null? (sb===i.banda?' · el SIB1 lo confirma':` · ¡el SIB1 dice B${sb}!`):'')],
+    ['EARFCN de bajada',i.earfcn!=null?`${i.earfcn} · ${fmt(i.fc_mhz,1)} MHz`:null],
+    ['Subida',i.ul_mhz!=null?(ul!=null?`EARFCN ${ul} · `:'')+`${fmt(i.ul_mhz,1)} MHz`:null]]; }
+function pintarDetalle(){
+  const card=$('#det-card'); if(selPCI==null){ card.hidden=true; return; } card.hidden=false;
+  let ult=null; for(let i=serie.length-1;i>=0&&!ult;i--) ult=serie[i].c.find(c=>c.pci===selPCI)||null;
+  const h=(estado.haces||{})[String(selPCI)]||{}, s=satDe(h.enb);
+  $('#det-tit').innerHTML=`Detalle · PCI ${selPCI}${h.enb!=null?` · eNB ${h.enb}`:''}${s?` · ${esc(s.nombre)}`:''} <button class="tbl-b der" id="det-x">Cerrar</button>`;
+  $('#det-x').onclick=()=>{ selPCI=null; tbAhora.seleccionar(null); tbSesion.seleccionar(null); pintarDetalle(); };
+  const kv=[['PCI (haz)',selPCI],['Cell ID (ECI)',h.eci],['eNB (satélite)',h.enb],['Satélite probable',s?`${esc(s.nombre)} (NORAD ${s.norad}) · confianza ${s.confianza}`:null],['Celda local',h.celda],['TAC',h.tac],
+    ['PLMN',(h.plmn||[]).map(p=>p.mcc+'-'+p.mnc).join(', ')||null],
+    ...canalDet(h),['Ancho de banda (MIB)',h.mib_prb?`${BW[h.mib_prb]} MHz (${h.mib_prb} PRB)`:null],['Puertos de antena',h.puertos],
+    ['RSRP',ult?fmt(ult.rsrp_dbm)+' dBm':null],['RSRQ',ult?fmt(ult.rsrq_db)+' dB':null],['RSSI',ult?fmt(ult.rssi_dbm)+' dBm':null],['SNR',ult?fmt(ult.snr_db)+' dB':null],
+    ['Doppler residual',ult?fmt(ult.cfo_corr_hz??ult.cfo_hz,0)+' Hz':null],['Deriva del retardo',ult?fmt(ult.deriva_corr_us_s,3)+' µs/s':null],
+    ['Último SIB1',h.t_utc?hhmmss(h.t_utc)+' UTC':null]];
+  $('#det-kv').innerHTML=kv.map(([a,b])=>`<span>${a}</span><b>${b==null||b===''?'<span class="nd">—</span>':b}</b>`).join('');
+  // evolución de la métrica para ese PCI (últimos 10 min)
+  const cv=$('#g-d'); if(!cv.offsetParent) return; const [g,W,H]=prepCanvas(cv); g.clearRect(0,0,W,H); const L=54,R=10,T=8,B=24;
+  const tf=serie.length?Date.parse(serie[serie.length-1].t)/1000:0, pts=[];
+  for(const p of serie){ const t=Date.parse(p.t)/1000; if(tf-t>VENTANA) continue; const c=p.c.find(c=>c.pci===selPCI); if(!c) continue; const v=detMet==='cfo_corr_hz'?(c.cfo_corr_hz??c.cfo_hz):c[detMet]; if(v!=null) pts.push([t,v]); }
+  $('#ley-d').innerHTML=`<span><i style="background:${color(selPCI)}"></i>PCI ${selPCI} · ${({rsrp_dbm:'RSRP (dBm)',snr_db:'SNR (dB)',cfo_corr_hz:'Doppler residual (Hz)',rsrq_db:'RSRQ (dB)'})[detMet]} · últimos 10 min</span>`;
+  if(pts.length<2){ g.fillStyle=TEMA.eje; g.font='14px '+css('--fuente'); g.fillText('Sin datos suficientes',L,H/2); return; }
+  let xa=pts[0][0],xb=pts[pts.length-1][0],ya=Math.min(...pts.map(p=>p[1])),yb=Math.max(...pts.map(p=>p[1])); if(xb-xa<10) xb=xa+10; if(yb-ya<1){ya-=0.5;yb+=0.5;}
+  const X=t=>L+(t-xa)/(xb-xa)*(W-L-R), Y=v=>T+(1-(v-ya)/(yb-ya))*(H-T-B);
+  g.font=TEMA.fuente; g.fillStyle=TEMA.eje; g.strokeStyle=TEMA.rej; g.lineWidth=1;
+  for(const v of ticks(ya,yb,4)){ g.beginPath(); g.moveTo(L,Y(v)); g.lineTo(W-R,Y(v)); g.stroke(); g.textAlign='right'; g.fillText(fmt(v,0),L-6,Y(v)+4); }
+  g.textAlign='center'; for(const s2 of ticks(0,xb-xa,5)) g.fillText(new Date((xa+s2)*1000).toISOString().slice(11,19),X(xa+s2),H-6);
+  g.strokeStyle=color(selPCI)===OTROS?TEMA.texto:color(selPCI); g.lineWidth=1.8; g.beginPath(); let prev=null; for(const [t,v] of pts){ (prev==null||t-prev>3)?g.moveTo(X(t),Y(v)):g.lineTo(X(t),Y(v)); prev=t; } g.stroke();
+}
+
+// ---------- identificación eNB -> satélite ----------
+let identSel=null;
+const tbIdent=new Tabla('#tb-ident',{ id:'ident', clave:e=>e.enb, orden:{k:'ini',dir:1}, altoMax:260, pausable:false, vacio:'Sin eNB identificados todavía (hace falta el SIB1 de algún haz y la posición del observador).',
+  alClic:e=>{ identSel=e?e.enb:null; pintarCands(); },
+  columnas:[
+    {k:'enb',t:'eNB',izq:true,fija:true,valor:e=>e.enb,html:e=>`<span class="sw" style="background:${colEnb(String(e.enb))}"></span>${e.enb}`},
+    {k:'pcis',t:'Haces (PCI)',izq:true,valor:e=>e.pcis.join(', ')},
+    {k:'ini',t:'Recibido',u:'UTC',izq:true,valor:e=>e.t_ini,html:e=>`${new Date(e.t_ini*1000).toISOString().slice(11,19)}–${new Date(e.t_fin*1000).toISOString().slice(11,19)}`},
+    {k:'n',t:'Medidas',u:'s',tipo:'num',valor:e=>e.n_medidas},
+    {k:'sat',t:'Satélite probable',izq:true,valor:e=>(e.candidatos.find(c=>c.norad===e.mejor)||{}).nombre,html:e=>{const c=e.candidatos.find(c=>c.norad===e.mejor); return c?`<b>${esc(c.nombre)}</b> <span class="nd">NORAD ${c.norad}</span>`:'<span class="nd">ninguno</span>';}},
+    {k:'conf',t:'Confianza',izq:true,valor:e=>e.confianza,html:e=>`<span class="etq ${CONF[e.confianza]||''}">${e.confianza}</span>`},
+    {k:'met',t:'Método',izq:true,valor:e=>e.metodo},
+    {k:'chi',t:'χ²ᵣ',tipo:'num',dec:2,valor:e=>(e.candidatos.find(c=>c.norad===e.mejor)||{}).chi2r,d:'Calidad del ajuste del Doppler residual (≈1 = la curva se explica dentro del ruido)'},
+    {k:'el',t:'Elev. media',u:'°',tipo:'num',dec:1,valor:e=>(e.candidatos.find(c=>c.norad===e.mejor)||{}).el_media},
+    {k:'nc',t:'Candidatos',tipo:'num',valor:e=>e.candidatos.length},
+    {k:'edad',t:'Edad elem.',u:'días',tipo:'num',dec:1,valor:e=>(e.candidatos[0]||{}).edad_elementos_dias},
+    {k:'ver',t:'',izq:true,valor:()=>'',html:e=>e.mejor!=null?`<button class="tbl-b" data-ver="${e.enb}">Ver en el mapa</button>`:''},
+  ]});
+document.addEventListener('click',ev=>{ const b=ev.target.closest('[data-ver]'); if(!b) return; ev.stopPropagation(); const e=(ident.res.enbs||[]).find(x=>x.enb===+b.dataset.ver); if(!e) return;
+  irTab('cons'); Cons.irA(e.mejor,(e.t_ini+e.t_fin)/2); },true);
+function candsHtml(e, clic){ return `<table><thead><tr><th>Candidato</th><th>NORAD</th><th>elev. media</th><th>mín–máx</th><th>azimut</th><th title="Calidad del ajuste del Doppler residual: cuanto más bajo, mejor explica la curva">χ²ᵣ</th><th>sesgo (Hz)</th><th>edad elem. (d)</th></tr></thead><tbody>`+
+  e.candidatos.map(c=>`<tr class="${c.norad===e.mejor?'mejor':''}" ${clic?`data-n="${c.norad}" data-t="${(e.t_ini+e.t_fin)/2}"`:''}><td>${c.norad===e.mejor?'★ ':''}${esc(c.nombre.replace(' [DTC]',''))}${c.por_numero?' <span class="etq ok">mismo número</span>':''}</td><td>${c.norad}</td><td>${fmt(c.el_media,1)}°</td><td>${fmt(c.el_min,0)}–${fmt(c.el_max,0)}°</td><td>${fmt(c.az_media,0)}°</td><td>${fmt(c.chi2r,2)}</td><td>${fmt(c.sesgo_hz,0)}</td><td>${fmt(c.edad_elementos_dias,1)}</td></tr>`).join('')+'</tbody></table>'; }
+function pintarCands(){ const e=identSel!=null&&ident&&ident.res? ident.res.enbs.find(x=>x.enb===identSel):null; if(e) pintarCandsDe(e); }
+function pintarIdent(){
+  const d=ident||{}; const r=d.res;
+  $('#id-estado').textContent= d.calculando? 'calculando…' : (d.aviso||d.error||(r?`calculado ${new Date(r.t*1000).toISOString().slice(11,19)} UTC · ${d.n_medidas} medidas`:''));
+  tbIdent.datos(r?r.enbs:[]); pintarCands();
+  // panel en «Constelación DTC»
+  $('#c-ident').innerHTML= !r||!r.enbs.length? `<div class="nota" style="margin:0">${esc(d.aviso||'Sin eNB con SIB1 todavía.')}</div>` :
+    r.enbs.map(e=>{ const c=e.candidatos.find(c=>c.norad===e.mejor);
+      return `<div class="ident-e"><h3><span class="sw" style="background:${colEnb(String(e.enb))}"></span>eNB ${e.enb} <span class="etq ${CONF[e.confianza]||''}">${e.confianza}</span>${c?` <button class="tbl-b" data-ver="${e.enb}" style="margin-left:auto">Ver</button>`:''}</h3>
+        <div class="nota" style="margin:0">${c?`<b style="color:var(--text)">${esc(c.nombre)}</b> · `:''}PCI ${e.pcis.join(', ')} · ${new Date(e.t_ini*1000).toISOString().slice(11,19)}–${new Date(e.t_fin*1000).toISOString().slice(11,19)} UTC · ${e.n_medidas} s</div>
+        ${e.aviso?`<div class="aviso" style="margin:4px 0 0">${esc(e.aviso)}</div>`:''}</div>`; }).join('');
+}
+
+// ---------- sesiones guardadas: eNB -> satélite de cada registro ----------
+let sesG=null, tSesG=0;
+const fechaCsv=n=>{ const m=n.match(/_(\d{4})(\d\d)(\d\d)_(\d\d)(\d\d)(\d\d)_/); return m?`${m[1]}-${m[2]}-${m[3]} ${m[4]}:${m[5]}`:n; };
+const tbSesG=new Tabla('#tb-sesg',{ id:'sesiones_guardadas', clave:f=>f.ses+'_'+f.e.enb, orden:{k:'ini',dir:-1}, altoMax:360, pausable:false,
+  vacio:'Calculando… (o no hay registros con SIB1 de una celda satelital).',
+  alClic:f=>{ if(f){ identSel=null; pintarCandsDe(f.e); } },
+  columnas:[
+    {k:'enb',t:'eNB',izq:true,fija:true,valor:f=>f.e.enb,html:f=>`<span class="sw" style="background:${colEnb(String(f.e.enb))}"></span>${f.e.enb}`},
+    {k:'sat',t:'Satélite',izq:true,valor:f=>f.c?.nombre,html:f=>f.c?`<b>${esc(f.c.nombre.replace(' [DTC]',''))}</b> <span class="nd">NORAD ${f.c.norad}</span>`:'<span class="nd">—</span>'},
+    {k:'conf',t:'Confianza',izq:true,valor:f=>f.e.confianza,html:f=>`<span class="etq ${CONF[f.e.confianza]||''}">${f.e.confianza}</span>`},
+    {k:'ini',t:'Recibido',u:'UTC',izq:true,valor:f=>f.e.t_ini,html:f=>`${new Date(f.e.t_ini*1000).toISOString().slice(0,10)} ${new Date(f.e.t_ini*1000).toISOString().slice(11,19)}–${new Date(f.e.t_fin*1000).toISOString().slice(11,19)}`},
+    {k:'pcis',t:'Haces (PCI)',izq:true,valor:f=>f.e.pcis.join(', ')},
+    {k:'el',t:'Elevación',izq:true,valor:f=>f.c?.el_media,html:f=>f.c?`${fmt(f.c.el_min,0)}–${fmt(f.c.el_max,0)}°`:'—',d:'Elevación del satélite vista desde el observador mientras se recibía'},
+    {k:'n',t:'Segundos',tipo:'num',valor:f=>f.e.n_medidas},
+    {k:'canal',t:'Canal',izq:true,valor:f=>`B${f.r.banda} ${f.r.earfcn}`},
+    {k:'met',t:'Método',izq:true,valor:f=>f.e.metodo,oculta:true},
+    {k:'ses',t:'Registro',izq:true,valor:f=>f.ses,html:f=>esc(fechaCsv(f.ses)),d:'Archivo en registros/'},
+    {k:'ver',t:'',izq:true,valor:()=>'',html:f=>f.c?`<button class="tbl-b" data-ver2="${f.c.norad}" data-t="${(f.e.t_ini+f.e.t_fin)/2}">Ver en el mapa</button>`:''},
+  ]});
+document.addEventListener('click',ev=>{ const b=ev.target.closest('[data-ver2]'); if(!b) return; ev.stopPropagation(); irTab('cons'); Cons.irA(+b.dataset.ver2,+b.dataset.t); },true);
+async function cargarSesG(forzar){ tSesG=Date.now(); try{ sesG=await api('/api/cons/sesiones'+(forzar?'?forzar=1':'')); }catch(e){ return; }
+  const filas=[]; for(const [ses,r] of Object.entries(sesG.sesiones||{})) for(const e of r.enbs||[]) filas.push({ses,r,e,c:e.candidatos.find(c=>c.norad===e.mejor)});
+  tbSesG.datos(filas);
+  $('#ses-estado').textContent= sesG.calculando? 'calculando…' : (sesG.aviso||sesG.error||`${Object.keys(sesG.sesiones||{}).length} registros`);
+  const sats=new Set(filas.filter(f=>f.c&&f.e.confianza==='alta').map(f=>f.c.norad)), enbs=new Set(filas.map(f=>f.e.enb));
+  $('#sat-resumen').innerHTML=`<div><b>${enbs.size}</b><span>eNB satelitales vistos</span></div><div><b>${sats.size}</b><span>satélites identificados (confianza alta)</span></div><div><b>${new Set(filas.map(f=>f.ses)).size}</b><span>sesiones con satélites</span></div>`;
+  if(sesG.calculando) setTimeout(()=>cargarSesG(false),2500);
+  if(hist) pintarHist(); }
+$('#ses-recalc').onclick=()=>cargarSesG(true);
+// satélite identificado de un eNB en las sesiones guardadas (para el historial)
+function satGuardado(enb){ if(!sesG) return null; let mejor=null; const rk={alta:3,media:2,baja:1};
+  for(const r of Object.values(sesG.sesiones||{})) for(const e of r.enbs||[]) if(e.enb===+enb){ const c=e.candidatos.find(c=>c.norad===e.mejor); if(c&&(!mejor||rk[e.confianza]>rk[mejor.confianza])) mejor={nombre:c.nombre,norad:c.norad,confianza:e.confianza}; }
+  return mejor; }
+function pintarCandsDe(e){ $('#id-cands').innerHTML=`<div class="ident-e"><h3><span class="sw" style="background:${colEnb(String(e.enb))}"></span>eNB ${e.enb}: candidatos <span class="nd" style="font-weight:400;font-size:13px">(${esc(e.metodo)})</span></h3>${e.aviso?`<div class="aviso" style="margin:0">${esc(e.aviso)}</div>`:''}${(e.candidatos[0]||{}).comprobacion?`<div class="nota ok" style="margin:2px 0">${esc(e.candidatos[0].comprobacion)}</div>`:''}${candsHtml(e,true)}</div>`;
+  $('#id-cands').querySelectorAll('tr[data-n]').forEach(tr=>tr.onclick=()=>{ irTab('cons'); Cons.irA(+tr.dataset.n,+tr.dataset.t); });
+  $('#id-cands').scrollIntoView({block:'nearest',behavior:'smooth'}); }
+
+// ---------- gráficos de líneas (un eje, crosshair + tooltip) ----------
+// alto fijo en data-h (CSS px): NO leer el atributo height, que al escalar por dpr crecería en cada redibujo
+function prepCanvas(cv){const r=cv.getBoundingClientRect(), dpr=window.devicePixelRatio||1, h=+cv.dataset.h||200;
+  if(cv.width!==Math.round(r.width*dpr)||cv.height!==Math.round(h*dpr)){cv.width=Math.round(r.width*dpr); cv.height=Math.round(h*dpr); cv.style.height=h+'px';}
+  const g=cv.getContext('2d'); g.setTransform(dpr,0,0,dpr,0,0); return [g,r.width,h];}
+function ticks(a,b,n){const s=(b-a)/n, p=Math.pow(10,Math.floor(Math.log10(s||1))), m=[1,2,5,10].find(m=>m*p>=s)*p; const t=[]; for(let v=Math.ceil(a/m)*m; v<=b+1e-9; v+=m) t.push(v); return t;}
+const charts={};
+function lineChart(id, campo, etiqueta, dec){
+  const cv=$('#g-'+id); if(!cv.offsetParent) return;
+  const [g,W,H]=prepCanvas(cv); g.clearRect(0,0,W,H);
+  const L=54,R=10,T=8,B=24;
+  const pts={};
+  const tfin=serie.length?Date.parse(serie[serie.length-1].t)/1000:0;
+  for(const p of serie){ const t=Date.parse(p.t)/1000; if(tfin-t>VENTANA) continue; for(const c of p.c){ if(c.pci==null||c.espuria||!real(c.pci)) continue; const v=c[campo]??(campo==='cfo_corr_hz'?c.cfo_hz:null); if(v==null) continue; (pts[c.pci]=pts[c.pci]||[]).push([t,v]); } }
+  if(campo!=='cfo_corr_hz'&&campo!=='tau_corr_us') for(const k in pts){ const a=pts[k]; pts[k]=a.map((p,i)=>{let s=0,n=0; for(let j=i-4;j<=i;j++) if(j>=0&&p[0]-a[j][0]<6){s+=a[j][1];n++;} return [p[0],s/n];}); }
+  const ks=Object.keys(pts); const ley=$('#ley-'+id);
+  ley.innerHTML=ks.map(k=>`<span><i style="background:${color(+k)}"></i>PCI ${k}</span>`).join('')+(campo!=='cfo_corr_hz'&&campo!=='tau_corr_us'?'<span class="nd">media de 5 s · solo haces con MIB</span>':'<span class="nd">solo haces con MIB</span>');
+  if(!ks.length){ g.fillStyle=TEMA.eje; g.font='14px '+css('--fuente'); g.fillText('Sin datos todavía',L,H/2); charts[id]=null; return; }
+  let xa=Infinity,xb=-Infinity,ya=Infinity,yb=-Infinity;
+  for(const k of ks) for(const [t,v] of pts[k]){xa=Math.min(xa,t);xb=Math.max(xb,t);ya=Math.min(ya,v);yb=Math.max(yb,v);}
+  if(xb-xa<10) xb=xa+10; if(yb-ya<1e-9){ya-=1;yb+=1;} const pad=(yb-ya)*0.08; ya-=pad; yb+=pad;
+  const X=t=>L+(t-xa)/(xb-xa)*(W-L-R), Y=v=>T+(1-(v-ya)/(yb-ya))*(H-T-B);
+  g.font=TEMA.fuente; g.fillStyle=TEMA.eje; g.strokeStyle=TEMA.rej; g.lineWidth=1;
+  for(const v of ticks(ya,yb,4)){ g.beginPath(); g.moveTo(L,Y(v)); g.lineTo(W-R,Y(v)); g.stroke(); g.textAlign='right'; g.fillText(fmt(v,Math.abs(v)<10&&dec?dec:0),L-6,Y(v)+4); }
+  if(ya<0&&yb>0){ g.strokeStyle=TEMA.cero; g.beginPath(); g.moveTo(L,Y(0)); g.lineTo(W-R,Y(0)); g.stroke(); }
+  g.textAlign='center';
+  for(const s of ticks(0,xb-xa,6)){ const t=xa+s; const d=new Date(t*1000); g.fillText(d.toISOString().slice(11,19),X(t),H-6); }
+  g.lineWidth=2; g.lineJoin='round';
+  for(const k of ks){ g.strokeStyle=color(+k); g.beginPath(); let prev=null;
+    for(const [t,v] of pts[k]){ if(prev!=null && t-prev>3) g.moveTo(X(t),Y(v)); else if(prev==null) g.moveTo(X(t),Y(v)); else g.lineTo(X(t),Y(v)); prev=t; } g.stroke(); }
+  charts[id]={pts,ks,X,Y,xa,xb,L,R,W,H,etiqueta,dec};
+}
+function hoverChart(id){
+  const cv=$('#g-'+id), tip=$('#tip-'+id);
+  cv.onmousemove=e=>{ const c=charts[id]; if(!c){tip.hidden=true;return;} const r=cv.getBoundingClientRect(); const x=e.clientX-r.left;
+    if(x<c.L||x>c.W-c.R){tip.hidden=true; dibujarTodo(); return;}
+    const t=c.xa+(x-c.L)/(c.W-c.L-c.R)*(c.xb-c.xa); let filas=[];
+    for(const k of c.ks){ let best=null; for(const p of c.pts[k]) if(!best||Math.abs(p[0]-t)<Math.abs(best[0]-t)) best=p; if(best&&Math.abs(best[0]-t)<2) filas.push([k,best[1]]); }
+    lineChart(id, id==='a'?'cfo_corr_hz':$('#metrica').value, '', c.dec);
+    const g=cv.getContext('2d'); g.strokeStyle=TEMA.eje; g.lineWidth=1; g.setLineDash([3,3]); g.beginPath(); g.moveTo(x,8); g.lineTo(x,c.H-24); g.stroke(); g.setLineDash([]);
+    for(const [k,v] of filas){ g.fillStyle=color(+k); g.strokeStyle=TEMA.borde; g.lineWidth=2; g.beginPath(); g.arc(x,c.Y(v),4.5,0,7); g.fill(); g.stroke(); }
+    if(!filas.length){tip.hidden=true;return;}
+    tip.innerHTML=`<div class="h">${new Date(t*1000).toISOString().slice(11,19)} UTC</div>`+filas.map(([k,v])=>`<div><i style="background:${color(+k)}"></i>PCI ${k}: <b>${fmt(v,c.dec||0)}</b></div>`).join('');
+    tip.hidden=false; tip.style.left=Math.min(x+70, r.width-150)+'px'; tip.style.top='60px'; };
+  cv.onmouseleave=()=>{tip.hidden=true; dibujarTodo();};
+}
+hoverChart('a'); hoverChart('b');
+$('#metrica').onchange=dibujarTodo;
+const DEC={snr_db:1,rsrp_dbm:1,rsrq_db:1,rssi_dbm:1,deriva_corr_us_s:3,tau_corr_us:2};
+
+// paleta de la cascada (oscuro = poca potencia, amarillo = mucha)
+const LUT=(()=>{const st=[[0,[3,16,28]],[0.3,[12,62,104]],[0.55,[20,137,176]],[0.78,[71,212,240]],[1,[245,252,255]]], o=[];
+  for(let i=0;i<256;i++){const t=i/255; let k=0; while(k<st.length-2&&t>st[k+1][0]) k++; const [a,ca]=st[k],[b,cb]=st[k+1], f=(t-a)/(b-a);
+    o.push(ca.map((v,j)=>Math.round(v+(cb[j]-v)*f)));} return o;})();
+const FILAS_CASC=480;   // 2 min a 4 filas por segundo
+const cascImg={off:null, im:null, ver:-1, nb:0};
+let espG=null;
+function zonasEspectro(){ // recuadros a marcar (MHz absolutos)
+  const ini=estado.inicio, u=estado.ultimo; if(!ini) return [];
+  const z=[], fc=ini.fc_mhz, bw=ini.bw_mhz||1.4, ter=ini.celda==='terrestre';
+  z.push({a:fc-bw/2,b:fc+bw/2,col:'11,132,176',txt:`${ter?'Celda':'D2C'} · EARFCN ${ini.earfcn} · `+(ini.bw_mhz?`${fmt(bw,bw%1?1:0)} MHz`:'centro (esperando el MIB)')});
+  const r=u&&u.ref; if(r&&r.f_mhz) z.push({a:r.f_mhz-0.96,b:r.f_mhz+0.96,col:'232,140,20',txt:`Ref. terrestre EARFCN ${r.earfcn}`+(r.pci!=null?` (PCI ${r.pci})`:'')});
+  if(u&&u.espectro) for(const [a,b] of u.espectro.cortes_mhz) z.push({a:Math.max(fc+a,fc-bw/2),b:Math.min(fc+b,fc+bw/2),col:'201,58,58',txt:'borrado',corte:true});
+  return z; }
+function espectro(){
+  const cv=$('#g-e'), cw=$('#g-w'); if(!cv.offsetParent) return;
+  const [g,W,H]=prepCanvas(cv), [gw,W2,H2]=prepCanvas(cw); g.clearRect(0,0,W,H); gw.clearRect(0,0,W2,H2);
+  const L=54,R=10,T=18,B=22;
+  if(!cascada.length){ g.fillStyle=TEMA.eje; g.font='14px '+css('--fuente'); g.fillText('Sin datos todavía',L,H/2); espG=null; $('#ley-e').innerHTML=''; return; }
+  const ult=cascada[cascada.length-1], [fa,fb]=ult.f_mhz, nb=ult.filas[0].length;
+  const filas=[]; for(let i=cascada.length-1;i>=0&&filas.length<FILAS_CASC;i--){ const c=cascada[i]; if(c.filas[0].length!==nb||c.f_mhz[0]!==fa) break; for(let k=c.filas.length-1;k>=0;k--) filas.push(c.filas[k]); }
+  const prom=new Array(nb).fill(0); for(const f of ult.filas) f.forEach((v,j)=>prom[j]+=v/ult.filas.length);
+  const X=f=>L+(f-fa)/(fb-fa)*(W-L-R), fbin=j=>fa+(j+0.5)/nb*(fb-fa);
+  const mu=[]; for(const f of filas.slice(0,80)) for(let j=0;j<nb;j+=3) mu.push(f[j]); mu.sort((a,b)=>a-b);
+  const lo=mu[Math.floor(mu.length*0.05)], hi=Math.max(mu[mu.length-1],lo+10);
+  let ya=Math.min(...prom)-3, yb=Math.max(...prom)+3; const Y=v=>T+(1-(v-ya)/(yb-ya))*(H-T-B);
+  const zonas=zonasEspectro();
+  for(const z of zonas){ g.fillStyle=`rgba(${z.col},${z.corte?0.16:0.10})`; g.fillRect(X(z.a),T,X(z.b)-X(z.a),H-T-B); }
+  g.font=TEMA.fuente; g.fillStyle=TEMA.eje; g.strokeStyle=TEMA.rej; g.lineWidth=1;
+  for(const v of ticks(ya,yb,4)){ g.beginPath(); g.moveTo(L,Y(v)); g.lineTo(W-R,Y(v)); g.stroke(); g.textAlign='right'; g.fillText(fmt(v,0),L-6,Y(v)+4);}
+  g.textAlign='center'; for(const f of ticks(fa,fb,8)) g.fillText(fmt(f,1),X(f),H-6);
+  g.strokeStyle=SERIES[0]; g.lineWidth=1.6; g.beginPath(); prom.forEach((v,j)=>j?g.lineTo(X(fbin(j)),Y(v)):g.moveTo(X(fbin(j)),Y(v))); g.stroke();
+  g.textAlign='left'; g.fillText('dBFS/bin · MHz',L+4,T-6);
+  for(const z of zonas){ g.strokeStyle=`rgba(${z.col},.9)`; g.lineWidth=1.5; if(!z.corte){ g.strokeRect(X(z.a),T,X(z.b)-X(z.a),H-T-B); g.fillStyle=`rgb(${z.col})`; g.font='600 12.5px '+css('--fuente'); g.textAlign='center';
+      g.fillText(z.txt,Math.min(Math.max((X(z.a)+X(z.b))/2,L+90),W-R-90),T-5); g.font=TEMA.fuente; } }
+  if(!cascImg.off) cascImg.off=document.createElement('canvas');
+  const off=cascImg.off;
+  if(cascImg.ver!==versionCasc || cascImg.nb!==nb){
+    if(off.width!==nb||off.height!==FILAS_CASC){ off.width=nb; off.height=FILAS_CASC; cascImg.im=null; }
+    const og=off.getContext('2d'); if(!cascImg.im) cascImg.im=og.createImageData(nb,FILAS_CASC); const im=cascImg.im; im.data.fill(0);
+    const rng=255/(hi-lo);
+    for(let r=0;r<filas.length;r++){ const f=filas[r]; for(let j=0;j<nb;j++){ let k=((f[j]-lo)*rng)|0; k=k<0?0:(k>255?255:k); const c=LUT[k], o=(r*nb+j)*4; im.data[o]=c[0]; im.data[o+1]=c[1]; im.data[o+2]=c[2]; im.data[o+3]=255; } }
+    og.putImageData(im,0,0); cascImg.ver=versionCasc; cascImg.nb=nb; }
+  const T2=4,B2=4; gw.imageSmoothingEnabled=false; gw.fillStyle=TEMA.casc; gw.fillRect(L,T2,W2-L-R,H2-T2-B2);
+  gw.drawImage(off,0,0,nb,FILAS_CASC,L,T2,W2-L-R,H2-T2-B2);
+  const Yw=s=>T2+s*4/FILAS_CASC*(H2-T2-B2);
+  gw.font=TEMA.fuente; gw.fillStyle=TEMA.eje; gw.textAlign='right';
+  for(const s2 of [0,30,60,90,120]){ gw.fillText(s2?`−${s2} s`:'ahora',L-6,Math.min(Yw(s2)+10,H2-4)); }
+  for(const z of zonas){ gw.strokeStyle=`rgba(${z.col},${z.corte?0.55:0.85})`; gw.lineWidth=z.corte?1:1.5; gw.setLineDash(z.corte?[3,3]:[6,4]);
+    gw.beginPath(); gw.moveTo(X(z.a),T2); gw.lineTo(X(z.a),H2-B2); gw.moveTo(X(z.b),T2); gw.lineTo(X(z.b),H2-B2); gw.stroke(); } gw.setLineDash([]);
+  $('#ley-e').innerHTML=zonas.filter(z=>!z.corte).map(z=>`<span><i style="background:rgb(${z.col})"></i>${z.txt}</span>`).join('')+(zonas.some(z=>z.corte)?'<span><i style="background:rgb(201,58,58)"></i>borrado por el filtro</span>':'')
+    +`<span class="nd">cascada: ${fmt(lo,0)} a ${fmt(hi,0)} dB</span>`;
+  espG={L,R,W,fa,fb,nb,prom,filas,T2,H2,B2};
+}
+function tipEspectro(ev, cvs, cascadaSi){ const tip=$('#tip-e'); if(!espG){tip.hidden=true;return;} const r=cvs.getBoundingClientRect(), x=ev.clientX-r.left, y=ev.clientY-r.top;
+  const e=espG; if(x<e.L||x>e.W-e.R){tip.hidden=true;return;} const f=e.fa+(x-e.L)/(e.W-e.L-e.R)*(e.fb-e.fa), j=Math.max(0,Math.min(e.nb-1,Math.floor((f-e.fa)/(e.fb-e.fa)*e.nb)));
+  const z=zonasEspectro().filter(z=>f>=z.a&&f<=z.b).map(z=>z.txt); let extra='';
+  if(cascadaSi){ const fila=Math.floor((y-e.T2)/(e.H2-e.T2-e.B2)*FILAS_CASC); if(fila<0||fila>=e.filas.length){tip.hidden=true;return;} extra=`<div>hace ${fmt(fila/4,1)} s · <b>${fmt(e.filas[fila][j],1)} dB</b></div>`; }
+  else extra=`<div><b>${fmt(e.prom[j],1)} dB</b> (último segundo)</div>`;
+  tip.innerHTML=`<div class="h">${fmt(f,3)} MHz</div>${extra}${z.length?'<div class="nd">'+z.join(' · ')+'</div>':''}`;
+  const rc=$('#g-e').parentElement.getBoundingClientRect(); tip.hidden=false; tip.style.left=Math.min(ev.clientX-rc.left+14,rc.width-220)+'px'; tip.style.top=(ev.clientY-rc.top+12)+'px'; }
+$('#g-e').onmousemove=ev=>tipEspectro(ev,$('#g-e'),false); $('#g-w').onmousemove=ev=>tipEspectro(ev,$('#g-w'),true);
+$('#g-e').onmouseleave=$('#g-w').onmouseleave=()=>$('#tip-e').hidden=true;
+function dibujarTodo(){ lineChart('a','cfo_corr_hz','Hz',0); const m=$('#metrica').value; lineChart('b',m,'',DEC[m]); espectro(); }
+window.addEventListener('resize',()=>{ dibujarTodo(); if(hist) pintarHist(); pintarDetalle(); });
+
+// ---------- satélites: historial de potencia por eNB ----------
+let hist=null, histT=0;
+const fh=t=>t? t.slice(0,10)+' '+t.slice(11,19):'—';
+async function cargarHist(){ histT=Date.now(); if(Date.now()-tSesG>60000) cargarSesG(false); try{ hist=await api('/api/historial'); }catch(e){ return; } pintarHist(); }
+function sesionesHist(){ const m={}; for(const r of Object.values(hist.anteriores||{})) for(const [k,v] of Object.entries(r.sesiones)) if(!m[k]||v.primera<m[k]) m[k]=v.primera;
+  if(hist.sesion) delete m[hist.sesion]; return Object.entries(m).sort((a,b)=>a[1]<b[1]?1:-1); }
+function datosSesion(k){
+  if(!k||k===hist.sesion) return hist.satelites||{};
+  const out={}; for(const [e,r] of Object.entries(hist.anteriores||{})){ const v=r.sesiones[k]; if(v) out[e]=Object.assign({enb:+e, haces:Object.fromEntries(v.haces.map(p=>[p,{pci:p}]))},v); } return out; }
+const tbHses=new Tabla('#tb-hses',{ id:'sat_sesion', clave:s=>s.enb, orden:{k:'pri',dir:1}, altoMax:300, pausable:false, vacio:'Todavía no hay satélites con SIB1 en esta sesión.',
+  columnas:[
+    {k:'enb',t:'eNB',izq:true,fija:true,valor:s=>+s.enb,html:s=>`<span class="sw" style="background:${colEnb(String(s.enb))}"></span>${s.enb}`},
+    {k:'sat',t:'Satélite probable',izq:true,valor:s=>satDe(s.enb)?.nombre,html:s=>satHtml(s.enb)},
+    {k:'haces',t:'Haces (PCI · celda)',izq:true,valor:s=>Object.values(s.haces||{}).map(h=>h.pci+(h.celda!=null?' · '+h.celda:'')).join(', ')},
+    {k:'tac',t:'TAC',izq:true,valor:s=>(s.tacs||[]).join(', ')||null},
+    {k:'pri',t:'Visto',u:'UTC',izq:true,valor:s=>s.primera,html:s=>`${(s.primera||'').slice(11,19)}–${(s.ultima||'').slice(11,19)}`},
+    {k:'seg',t:'Segundos',tipo:'num',valor:s=>s.segundos},
+    {k:'rmax',t:'RSRP máx',u:'dBm',tipo:'num',dec:1,valor:s=>s.rsrp_max},
+    {k:'rmed',t:'RSRP mediana',u:'dBm',tipo:'num',dec:1,valor:s=>s.rsrp_mediana},
+  ]});
+const tbHtodos=new Tabla('#tb-htodos',{ id:'sat_historial', clave:t=>t.e, orden:{k:'ult',dir:-1}, altoMax:340, pausable:false, vacio:'Sin historial todavía.',
+  columnas:[
+    {k:'e',t:'eNB',izq:true,fija:true,valor:t=>+t.e},
+    {k:'sat',t:'Satélite identificado',izq:true,valor:t=>(t.sat||satGuardado(t.e))?.nombre,html:t=>{const s=satGuardado(t.e)||t.sat; return s?`${esc(s.nombre.replace(' [DTC]',''))} <span class="etq ${CONF[s.confianza]||''}">${s.confianza}</span>`:'<span class="nd">—</span>';}},
+    {k:'n',t:'Sesiones',tipo:'num',valor:t=>t.n},
+    {k:'pri',t:'Primera vez',u:'UTC',izq:true,valor:t=>t.pri,html:t=>fh(t.pri)},
+    {k:'ult',t:'Última vez',u:'UTC',izq:true,valor:t=>t.ult,html:t=>fh(t.ult)},
+    {k:'haces',t:'Haces',izq:true,valor:t=>t.haces.join(', ')},
+    {k:'tac',t:'TAC',izq:true,valor:t=>t.tacs.join(', ')},
+    {k:'rmax',t:'RSRP máx',u:'dBm',tipo:'num',dec:1,valor:t=>t.rmax},
+  ]});
+function pintarHist(){
+  if(!hist) return; const sel=$('#h-sesion'), ant=sel.value;
+  const ops=[[hist.sesion||'','Sesión actual'+(hist.sesion?'':' (sin datos)')]].concat(sesionesHist().map(([k,t])=>[k,'Sesión '+fh(t)+' UTC']));
+  sel.innerHTML=ops.map(([k,t])=>`<option value="${k}">${t}</option>`).join(''); if(ops.some(o=>o[0]===ant)) sel.value=ant;
+  const S=datosSesion(sel.value); const es=Object.keys(S).sort((a,b)=>S[a].primera<S[b].primera?-1:1); es.forEach(colEnb);
+  tbHses.datos(es.map(e=>Object.assign({enb:e},S[e])));
+  tbHtodos.datos(Object.entries(hist.anteriores||{}).map(([e,r])=>{const ss=Object.values(r.sesiones); return {e, sat:r.satelite, n:ss.length, pri:ss.map(v=>v.primera).sort()[0], ult:ss.map(v=>v.ultima).sort().pop(),
+    haces:[...new Set(ss.flatMap(v=>v.haces))].sort((a,b)=>a-b), tacs:[...new Set(ss.flatMap(v=>v.tacs||[]))].sort(), rmax:Math.max(...ss.map(v=>v.rsrp_max))};}));
+  grafHist(S, es);
+}
+let gh=null;
+function grafHist(S, es, cursor){
+  const cv=$('#g-h'); if(!cv.offsetParent) return; const [g,W,H]=prepCanvas(cv); g.clearRect(0,0,W,H);
+  const L=54,R=10,T=8,B=24, col=+$('#h-met').value; const pts={};
+  for(const e of es){ const a=(S[e].serie||[]).filter(v=>v[col]!=null).map(v=>[Date.parse(v[0])/1000,v[col]]);
+    pts[e]=a.map((p,i)=>{let s=0,n=0; for(let j=i-4;j<=i;j++) if(j>=0&&p[0]-a[j][0]<6){s+=a[j][1];n++;} return [p[0],s/n];}); }
+  const ks=es.filter(e=>pts[e].length);
+  $('#ley-h').innerHTML=ks.map(e=>`<span><i style="background:${colEnb(e)}"></i>eNB ${e}${satDe(e)?' · '+esc(satDe(e).nombre.replace(' [DTC]','')):''}</span>`).join('');
+  if(!ks.length){ g.fillStyle=TEMA.eje; g.font='14px '+css('--fuente'); g.fillText('Sin datos todavía',L,H/2); gh=null; return; }
+  let xa=Infinity,xb=-Infinity,ya=Infinity,yb=-Infinity;
+  for(const e of ks) for(const [t,v] of pts[e]){xa=Math.min(xa,t);xb=Math.max(xb,t);ya=Math.min(ya,v);yb=Math.max(yb,v);}
+  if(xb-xa<10) xb=xa+10; if(yb-ya<1){ya-=0.5;yb+=0.5;} const pad=(yb-ya)*0.08; ya-=pad; yb+=pad;
+  const X=t=>L+(t-xa)/(xb-xa)*(W-L-R), Y=v=>T+(1-(v-ya)/(yb-ya))*(H-T-B);
+  g.font=TEMA.fuente; g.fillStyle=TEMA.eje; g.strokeStyle=TEMA.rej; g.lineWidth=1;
+  for(const v of ticks(ya,yb,4)){ g.beginPath(); g.moveTo(L,Y(v)); g.lineTo(W-R,Y(v)); g.stroke(); g.textAlign='right'; g.fillText(fmt(v,0),L-6,Y(v)+4); }
+  g.textAlign='center'; for(const s of ticks(0,xb-xa,6)){ const t=xa+s; g.fillText(new Date(t*1000).toISOString().slice(11,19),X(t),H-6); }
+  g.lineWidth=2; g.lineJoin='round';
+  for(const e of ks){ g.strokeStyle=colEnb(e); g.beginPath(); let prev=null; for(const [t,v] of pts[e]){ if(prev==null||t-prev>3) g.moveTo(X(t),Y(v)); else g.lineTo(X(t),Y(v)); prev=t; } g.stroke(); }
+  gh={S,es,pts,ks,X,Y,xa,xb,L,R,W,H};
+  if(cursor!=null){ const t=xa+(cursor-L)/(W-L-R)*(xb-xa); const filas=[];
+    for(const e of ks){ let best=null; for(const p of pts[e]) if(!best||Math.abs(p[0]-t)<Math.abs(best[0]-t)) best=p; if(best&&Math.abs(best[0]-t)<(xb-xa)/150+2) filas.push([e,best]); }
+    g.strokeStyle=TEMA.eje; g.lineWidth=1; g.setLineDash([3,3]); g.beginPath(); g.moveTo(cursor,T); g.lineTo(cursor,H-B); g.stroke(); g.setLineDash([]);
+    for(const [e,p] of filas){ g.fillStyle=colEnb(e); g.strokeStyle=TEMA.borde; g.lineWidth=2; g.beginPath(); g.arc(X(p[0]),Y(p[1]),4.5,0,7); g.fill(); g.stroke(); }
+    return filas.length? `<div class="h">${new Date(t*1000).toISOString().slice(11,19)} UTC</div>`+filas.map(([e,p])=>`<div><i style="background:${colEnb(e)}"></i>eNB ${e}: <b>${fmt(p[1],1)} ${col===1?'dBm':'dB'}</b></div>`).join('') : null; }
+}
+$('#g-h').onmousemove=ev=>{ const tip=$('#tip-h'); if(!gh){tip.hidden=true;return;} const r=$('#g-h').getBoundingClientRect(), x=ev.clientX-r.left;
+  if(x<gh.L||x>gh.W-gh.R){tip.hidden=true; grafHist(gh.S,gh.es); return;} const html=grafHist(gh.S,gh.es,x);
+  if(!html){tip.hidden=true;return;} tip.innerHTML=html; tip.hidden=false; tip.style.left=Math.min(x+70,r.width-170)+'px'; tip.style.top='60px'; };
+$('#g-h').onmouseleave=()=>{ $('#tip-h').hidden=true; if(gh) grafHist(gh.S,gh.es); };
+$('#h-sesion').onchange=pintarHist; $('#h-met').onchange=pintarHist;
+
+// ---------- desplazamiento con «anclaje» (scroll latching, como Chrome/Safari/Firefox) ----------
+// Un gesto (dos dedos en el panel táctil o la rueda) se queda con el elemento sobre el que EMPEZÓ hasta que termina
+// (600 ms sin eventos, o antes si mueves el puntero a propósito; como «mousewheel.transaction» de Firefox): si empiezas a bajar la página y el cursor pasa por una tabla, el mapa o el globo, sigue
+// bajando la página; si empiezas dentro de una tabla, se desplaza la tabla y al llegar a su fin se detiene (no arrastra
+// la página). El mapa/globo nunca se mueven con dos dedos: se acercan con pellizco o Ctrl + rueda y se arrastran.
+const ANCLA_MS=600, MOVER_MS=150; let ancla=null, tAviso=0;
+document.addEventListener('mousemove',e=>{ if(ancla && e.timeStamp-ancla.t>MOVER_MS && Math.hypot(e.movementX||0,e.movementY||0)>2) ancla=null; },{passive:true,capture:true});
+function desplazable(el, eje){ const cs=getComputedStyle(el), ov=eje==='y'?cs.overflowY:cs.overflowX;
+  if(ov!=='auto'&&ov!=='scroll') return false; return eje==='y'? el.scrollHeight>el.clientHeight+1 : el.scrollWidth>el.clientWidth+1; }
+function scrollerDe(t, eje){ for(let el=t; el&&el!==document.documentElement; el=el.parentElement) if(el.nodeType===1&&desplazable(el,eje)) return el; return null; }
+document.addEventListener('wheel',e=>{
+  if(e.ctrlKey) return;                                       // zoom (mapa / navegador)
+  const ahora=e.timeStamp;   // hora del evento (no la de proceso: si la página va lenta, los eventos llegan en ráfaga)
+  if(!ancla || ahora-ancla.t>ANCLA_MS){ const eje=Math.abs(e.deltaX)>Math.abs(e.deltaY)?'x':'y';   // eje fijo por gesto (sin derivas)
+    let el=scrollerDe(e.target,eje);
+    // en un hueco entre tarjetas (sin nada desplazable debajo): la columna principal de la pestaña, como en una página normal
+    if(!el && e.target.closest && e.target.closest('#main')){ const f=document.querySelector('.tab.act .cons-main')||document.querySelector('.tab.act'); if(f&&desplazable(f,eje)) el=f; }
+    ancla={eje, el, mapa:e.target.closest&&e.target.closest('.mapawrap')}; 
+    if(ancla.mapa && ahora-tAviso>4000){ tAviso=ahora; const a=ancla.mapa.querySelector('.mapa-aviso'); if(a){ a.classList.add('ver'); setTimeout(()=>a.classList.remove('ver'),1400);} } }
+  ancla.t=ahora;
+  e.preventDefault(); e.stopPropagation();
+  const k=e.deltaMode===1?33:(e.deltaMode===2?window.innerHeight:1);
+  if(ancla.el){ if(ancla.eje==='y') ancla.el.scrollTop+=e.deltaY*k; else ancla.el.scrollLeft+=e.deltaX*k; }
+},{passive:false, capture:true});
+
+$('#b-fpga').onclick=()=>{ irTab('usrp'); Usrp.comprobar(); };
+
+// ---------- menú ⋮ ----------
+$('#menu-b').onclick=ev=>{ ev.stopPropagation(); $('#menu').hidden=!$('#menu').hidden; };
+document.addEventListener('click',ev=>{ if(!ev.target.closest('#menu')) $('#menu').hidden=true; });
+document.addEventListener('keydown',ev=>{ if(ev.key==='Escape') $('#menu').hidden=true; });
+
+Cons.montar(); Usrp.montar(); Priv.montar();
+cargarSesG(false);   // identificación de las sesiones guardadas (en segundo plano)
+// al final: si la página se recarga con #pestaña, todo ya está definido
+{ const h=location.hash.slice(1); irTab(['seg','cons','sat','reg','usrp'].includes(h)?h:(h==='mapa'?'cons':'seg')); }
+</script>
+</body>
+</html>
