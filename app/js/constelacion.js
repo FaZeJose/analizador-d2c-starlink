@@ -13,16 +13,16 @@
     const d = await x.json().catch(() => ({ error: 'respuesta inválida' })); if (!x.ok) throw new Error(d.error || x.statusText); return d; };
   const LS = { get(k, d) { try { const v = localStorage.getItem('cons:' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
     set(k, v) { try { localStorage.setItem('cons:' + k, JSON.stringify(v)); } catch (e) { /* */ } } };
-  const PERU = -5;   // hora de Perú = UTC−5 (sin horario de verano)
-  const fechaUTC = t => new Date(t * 1000).toISOString().replace('T', ' ').slice(0, 19);
-  const horaPeru = t => new Date((t + PERU * 3600) * 1000).toISOString().slice(11, 19);
-  const hhmm = t => new Date(t * 1000).toISOString().slice(11, 16);
+  // En pantalla SIEMPRE hora de Perú (Lima = UTC−5, sin horario de verano), sea cual sea la zona de la PC. Los cálculos de
+  // la órbita usan el tiempo Unix (UTC) por dentro. Ver js/hora.js.
+  const { hora: horaPeru, fecha: fechaPeru, fechaHora: fechaHoraPeru, larga: fechaLarga, deTexto: peruATiempo } = window.HoraPeru;
+  const deISO = e => e ? Date.parse(/Z$|[+-]\d\d:\d\d$/.test(e) ? e : e.slice(0, 23) + 'Z') / 1000 : NaN;
 
   // ---------------- estado ----------------
   const S = {
     activo: false, lista: null, ver: -1, info: null, obs: null, fc: 1965,
     pos: null, pidiendo: false, mundo: null, rutas2d: null,
-    t: Date.now() / 1000, vel: 1, play: true, modo: LS.get('modo', 'vivo'), tSesion: null, sesionCorre: false,
+    t: Date.now() / 1000, vel: 1, play: true, modo: 'vivo', tSesion: null, sesionCorre: false,
     vista: LS.get('vista', '2d'), filtro: LS.get('filtro', 'todos'), elevMin: LS.get('elev', 25),
     capas: Object.assign({ trazas: true, huella: true, noche: true, fronteras: true, etiquetas: true, alcance: true, reticula: true }, LS.get('capas', {})),
     sel: null, det: null, traza: null, pidTraza: false, ident: null, colEnb: () => '#c9a3ff',
@@ -321,12 +321,15 @@
       + (S.capas.noche ? `<div><i style="background:#f5b94a"></i>Sol (punto subsolar) · línea punteada = terminador · tierra oscura = noche</div>` : '');
   }
   function pintarReloj() {
-    $('#c-reloj').textContent = fechaUTC(S.t) + ' UTC'; $('#c-reloj2').textContent = 'Perú (UTC−5) ' + horaPeru(S.t);
+    $('#c-reloj').textContent = horaPeru(S.t); $('#c-reloj2').textContent = fechaLarga(S.t) + ' · hora de Perú';
+    const vivo = S.modo === 'vivo'; $('#c-tiempo').classList.toggle('otra', !vivo); $('#c-ahora').hidden = vivo;
+    // las casillas siguen al reloj salvo mientras se escribe en ellas
+    const F = $('#c-fecha'), H_ = $('#c-hora'); if (!S.editando) { F.value = fechaPeru(S.t); H_.value = horaPeru(S.t); }
     document.querySelectorAll('#c-modo button').forEach(b => b.classList.toggle('act', b.dataset.v === S.modo));
     document.querySelectorAll('#c-vel button').forEach(b => b.classList.toggle('act', +b.dataset.v === S.vel));
     $('#c-play').textContent = S.play ? '❚❚' : '▶';
-    const man = S.modo === 'manual'; document.querySelectorAll('#c-vel button, #c-play, #c-menos, #c-mas').forEach(b => b.disabled = !man);
-    $('#c-modo-nota').textContent = S.modo === 'vivo' ? 'Hora actual, tiempo real.' : (S.modo === 'sesion' ? (S.tSesion ? (S.sesionCorre ? 'Sigue la hora de la señal que se está procesando.' : 'Hora del último segundo de la sesión.') : 'No hay sesión: inicia un seguimiento.') : 'Tiempo simulado: elige fecha, velocidad o avanza/retrocede.');
+    const man = S.modo === 'manual'; document.querySelectorAll('#c-vel button, #c-play').forEach(b => b.disabled = !man);
+    $('#c-modo-nota').textContent = S.modo === 'vivo' ? 'Hora actual de Perú, en tiempo real.' : (S.modo === 'sesion' ? (S.tSesion ? (S.sesionCorre ? 'Es la hora en que se grabó la señal que se está procesando, no la hora actual.' : 'Es la hora del último segundo de la sesión, no la hora actual.') : 'No hay sesión: inicia un seguimiento.') : 'Estás viendo otra hora, no la actual. Pulsa «Volver a ahora» para regresar a la hora de Perú.');
   }
 
   // ---------------- bucle ----------------
@@ -388,7 +391,7 @@
         <span>Ida y vuelta (RTT)</span><b>${fmt(d.rtt_ms, 2)} ms</b>
         <span>Velocidad orbital</span><b>${fmt(d.velocidad_kms, 2)} km/s</b>
         <span>Período · excentricidad</span><b>${fmt(d.periodo_min, 1)} min · ${fmt(d.excentricidad, 5)}</b>
-        <span>Época de los elementos</span><b>${esc((d.epoca || '').slice(0, 16).replace('T', ' '))} UTC</b>
+        <span>Época de los elementos</span><b>${d.epoca ? fechaHoraPeru(deISO(d.epoca)).slice(0, 16) : '—'}</b>
         <span>Edad de los elementos</span><b><span class="etq ${cEd}">${fmt(d.edad_elementos_dias, 1)} días</span></b>
         <span>Fuente de los elementos</span><b>${esc(d.fuente_datos || '—')}</b></div>
       ${ed >= 3 ? '<div class="aviso">Elementos de hace más de 3 días: la posición puede tener decenas de km de error (sobre todo a lo largo de la órbita). Actualiza el catálogo.</div>' : ''}`;
@@ -401,7 +404,7 @@
     return h ? `${h} h ${String(m).padStart(2, '0')} min` : (m ? `${m} min ${String(x).padStart(2, '0')} s` : `${x} s`); };
   let filasVis = [];
   function queda(norad) { const f = filasVis.find(f => f[0] === norad); if (!f || f[13] == null) return '';
-    return `<div title="Hasta que baje del horizonte (0°) visto desde el observador, a las ${hhmm(f[13])} UTC"><span>le queda sobre el horizonte</span><b style="color:var(--accent)">${mmss(f[13] - S.t)}</b></div>`; }
+    return `<div title="Hasta que baje del horizonte (0°) visto desde el observador, a las ${horaPeru(f[13])} (hora de Perú)"><span>le queda sobre el horizonte</span><b style="color:var(--accent)">${mmss(f[13] - S.t)}</b></div>`; }
   function montarTablas() {
     T.vis = new Tabla('#c-t-vis', { id: 'cons_visibles2', clave: f => f[0], orden: { k: 'queda', dir: 1 }, altoMax: 380, vacio: 'Ningún satélite DTC sobre el horizonte en este instante.',
       alClic: f => seleccionar(f ? f[0] : null, true),
@@ -423,17 +426,17 @@
         { k: 'lon', t: 'Lon', u: '°', tipo: 'num', dec: 2, valor: f => f[11], oculta: true },
         { k: 'edad', t: 'Edad elem.', u: 'días', tipo: 'num', dec: 1, valor: f => f[12], d: 'Días entre la época de los elementos orbitales y el instante calculado' },
       ] });
-    T.pases = new Tabla('#c-t-pases', { id: 'cons_pases2', clave: f => f.norad + '_' + Math.round(f.subida), orden: { k: 'sub', dir: 1 }, altoMax: 380, vacio: 'Pulsa «Calcular pases».', claseFila: f => f.bajada < S.t ? 'esp' : '',
+    T.pases = new Tabla('#c-t-pases', { id: 'cons_pases3', clave: f => f.norad + '_' + Math.round(f.subida), orden: { k: 'sub', dir: 1 }, altoMax: 380, vacio: 'Pulsa «Calcular pases».', claseFila: f => f.bajada < S.t ? 'esp' : '',
       alClic: f => { if (!f) return; seleccionar(f.norad, false); ponerModo('manual'); S.t = f.culminacion - 60; S.pos = null; centrarEn(f.norad); },
       columnas: [
         { k: 'nom', t: 'Satélite', izq: true, fija: true, valor: f => f.nombre, html: f => esc(f.nombre.replace(' [DTC]', '')) },
         { k: 'falta', t: 'Empieza en', izq: true, valor: f => f.subida - S.t,
           html: f => f.bajada < S.t ? '<span class="nd">terminó</span>' : (f.subida <= S.t ? `<span class="etq ok">en curso</span> <span class="nd">queda ${mmss(f.bajada - S.t)}</span>` : `<b>${mmss(f.subida - S.t)}</b>`),
-          d: 'Cuánto falta para que el satélite suba sobre la elevación mínima (cuenta atrás respecto a la hora del mapa)' },
-        { k: 'sub', t: 'Sube (AOS)', u: 'Perú', izq: true, valor: f => f.subida, html: f => horaPeru(f.subida) + ` <span class="nd">${hhmm(f.subida)} UTC</span>`, d: 'AOS: cruza la elevación mínima subiendo (el mismo término que usa Look4Sat)' },
+          d: 'Cuánto falta para que el satélite aparezca por el horizonte (cuenta atrás respecto a la hora del mapa)' },
+        { k: 'sub', t: 'Sube (AOS)', u: 'Perú', izq: true, valor: f => f.subida, html: f => horaPeru(f.subida) + (fechaPeru(f.subida) !== fechaPeru(S.t) ? ` <span class="nd">${fechaPeru(f.subida).slice(0, 5)}</span>` : ''), d: 'AOS: aparece por el horizonte (0°), igual que en Look4Sat' },
         { k: 'cul', t: 'Culmina (TCA)', u: 'Perú', izq: true, valor: f => f.culminacion, html: f => horaPeru(f.culminacion), d: 'Momento de máxima elevación' },
-        { k: 'baj', t: 'Se pone (LOS)', u: 'Perú', izq: true, valor: f => f.bajada, html: f => horaPeru(f.bajada), d: 'LOS: vuelve a cruzar la elevación mínima bajando' },
-        { k: 'dur', t: 'Duración', izq: true, valor: f => f.duracion_s, html: f => mmss(f.duracion_s), d: 'De AOS a LOS sobre la elevación mínima elegida' },
+        { k: 'baj', t: 'Se pone (LOS)', u: 'Perú', izq: true, valor: f => f.bajada, html: f => horaPeru(f.bajada), d: 'LOS: desaparece por el horizonte (0°), igual que en Look4Sat' },
+        { k: 'dur', t: 'Duración', izq: true, valor: f => f.duracion_s, html: f => mmss(f.duracion_s), d: 'De AOS a LOS, de horizonte a horizonte' },
         { k: 'elmax', t: 'Elev. máx.', u: '°', tipo: 'num', dec: 1, valor: f => f.elev_max },
         { k: 'azs', t: 'Azimut', izq: true, valor: f => f.az_subida, html: f => `${f.az_subida}° → ${f.az_culm}° → ${f.az_bajada}°`, d: 'Por dónde aparece, culmina y desaparece (0° = norte)' },
         { k: 'dmin', t: 'Dist. mín.', u: 'km', tipo: 'num', dec: 0, valor: f => f.dist_min_km },
@@ -449,7 +452,7 @@
         { k: 'altm', t: 'Altura media', u: 'km', tipo: 'num', dec: 0, valor: f => f.altm },
         { k: 'alt', t: 'Altura ahora', u: 'km', tipo: 'num', dec: 1, valor: f => A && A.ok[f.i] ? A.alt[f.i] : null },
         { k: 'el', t: 'Elevación ahora', u: '°', tipo: 'num', dec: 1, valor: f => A && A.ok[f.i] ? A.el[f.i] : null },
-        { k: 'epoca', t: 'Época elementos (UTC)', izq: true, valor: f => f.epoca, html: f => esc(f.epoca.replace('T', ' ')) },
+        { k: 'epoca', t: 'Fecha de los datos', u: 'Perú', izq: true, valor: f => f.epoca, html: f => fechaHoraPeru(deISO(f.epoca)).slice(0, 16) },
         { k: 'ok', t: 'SGP4', izq: true, valor: f => A ? (A.ok[f.i] ? 'ok' : 'no calcula') : '', html: f => !A ? '' : (A.ok[f.i] ? '<span class="etq ok">ok</span>' : '<span class="etq w" title="SGP4 no puede propagarlo a esta fecha: reentró o los elementos son muy viejos">no calcula</span>') },
       ] });
   }
@@ -472,10 +475,10 @@
   async function calcularPases() {
     const b = $('#c-pases-b'); b.disabled = true; b.textContent = 'Calculando…'; $('#c-pases-err').hidden = true;
     try { const norad = $('#c-pases-solo').checked && S.sel != null ? `&norad=${S.sel}` : '';
-      const d = await api(`/api/cons/pases?t=${S.t}&horas=${$('#c-pases-h').value}&elev=${$('#c-pases-el').value}${norad}`);
+      const d = await api(`/api/cons/pases?t=${S.t}&horas=${$('#c-pases-h').value}&elev=0&max=${$('#c-pases-el').value}${norad}`);
       pasesUlt = d.pases; pasesT = d.t; pasesH = +$('#c-pases-h').value; T.pases.datos(d.pases); $('#c-n-pases').textContent = d.pases.length;
       const dur = d.pases.filter(p => !p.en_curso).map(p => p.duracion_s); const med = dur.length ? dur.reduce((a, b) => a + b, 0) / dur.length : null;
-      $('#c-pases-nota').innerHTML = `Desde ${fechaUTC(d.t)} UTC (${horaPeru(d.t)} en Perú), ${$('#c-pases-h').value} h, elevación ≥ ${$('#c-pases-el').value}°.`
+      $('#c-pases-nota').innerHTML = `Desde las ${horaPeru(d.t)} del ${fechaPeru(d.t)} (hora de Perú), ${$('#c-pases-h').value} h. Pases que suben a más de ${$('#c-pases-el').value}°, medidos desde que el satélite aparece en el horizonte hasta que se esconde, como en Look4Sat.`
         + (med ? ` Duración media de un pase: <b>${mmss(med)}</b>, el más largo <b>${mmss(Math.max(...dur))}</b>.` : '')
         + ` Clic en un pase: el mapa salta a ese momento. <a href="#" data-info="pases">¿Cuánto dura un pase y por qué?</a>`;
     } catch (e) { const x = $('#c-pases-err'); x.hidden = false; x.textContent = e.message; }
@@ -485,15 +488,15 @@
   function pintarCatalogo() {
     const d = S.info; if (!d) return;
     const eh = d.edad_h, cl = eh == null ? 'mal' : (eh < 24 ? 'ok' : (eh < 72 ? 'w' : 'mal'));
-    const desc = d.descargado_unix ? `${fechaUTC(d.descargado_unix).slice(0, 16)} UTC` : '—';
+    const desc = d.descargado_unix ? fechaHoraPeru(d.descargado_unix).slice(0, 16) : '—';
     const edad = eh == null ? 'sin datos' : (eh < 48 ? `hace ${fmt(eh, 1)} h` : `hace ${fmt(eh / 24, 1)} días`);
     $('#c-cat').innerHTML = `
       <div class="big" style="grid-template-columns:repeat(2,1fr)"><div><span>satélites DTC</span><b>${d.n}</b></div><div title="Starlink de todo tipo en la última descarga (la TLE API solo da los DTC)"><span>Starlink en total</span><b>${d.starlink_total ?? '—'}</b></div></div>
       <div class="kv apilada"><span>Actualizado</span><b>${desc} · <span class="etq ${cl}">${edad}</span></b>
         <span>Fuente</span><b style="white-space:normal">${esc(d.fuente || '—')}</b>
-        <span>Época mediana de los elementos</span><b>${esc((d.epoca_mediana || '—').slice(0, 16).replace('T', ' '))}</b>
+        <span>Fecha de los datos (la mayoría)</span><b>${d.epoca_mediana ? fechaHoraPeru(deISO(d.epoca_mediana)).slice(0, 16) : '—'}</b>
         <span>Historial DTC (para grabaciones antiguas)</span><b>${d.historial_dtc.elementos} juegos de elementos</b>
-        <span>Fuentes, en orden</span><b style="white-space:normal">CelesTrak → TLE API (copia de CelesTrak, sin cuenta) → Space-Track ${d.spacetrack ? '(configurado)' : '(sin cuenta)'}</b></div>
+        <span>Fuentes, en orden</span><b style="white-space:normal">CelesTrak, la misma base que Look4Sat → TLE API (copia de CelesTrak, sin cuenta) → Space-Track ${d.spacetrack ? '(configurado)' : '(sin cuenta)'}</b></div>
       ${eh != null && eh >= 72 ? `<div class="aviso">El catálogo tiene ${fmt(eh / 24, 0)} días. Con elementos tan viejos las posiciones pueden tener decenas a cientos de km de error y los DTC lanzados después no aparecen. Actualízalo.</div>` : ''}
       ${d.descargando ? '<div class="nota">Descargando el catálogo…</div>' : ''}
       ${d.error ? `<div class="error">${esc(d.error)}</div>` : ''}
@@ -505,7 +508,7 @@
   }
 
   // ---------------- controles ----------------
-  function ponerModo(m) { S.modo = m; LS.set('modo', m); if (m !== 'manual') S.play = true; S.pos = null; pintarReloj(); }
+  function ponerModo(m) { S.modo = m; S.editando = false; for (const i of ['#c-fecha', '#c-hora']) delete $(i).dataset.tocado; $('#c-fh-err').hidden = true; if (m !== 'manual') S.play = true; S.pos = null; pintarReloj(); }
   function montar() {
     montarTablas();
     document.querySelectorAll('#c-vista button').forEach(b => { b.classList.toggle('act', b.dataset.v === S.vista); b.onclick = () => { S.vista = b.dataset.v; LS.set('vista', S.vista); document.querySelectorAll('#c-vista button').forEach(x => x.classList.toggle('act', x === b)); if (S.sel != null) centrarEn(S.sel); }; });
@@ -519,9 +522,22 @@
     document.querySelectorAll('#c-modo button').forEach(b => b.onclick = () => ponerModo(b.dataset.v));
     document.querySelectorAll('#c-vel button').forEach(b => b.onclick = () => { S.vel = +b.dataset.v; S.pos = null; });
     $('#c-play').onclick = () => { S.play = !S.play; };
-    $('#c-menos').onclick = () => { S.t -= 600; S.pos = null; }; $('#c-mas').onclick = () => { S.t += 600; S.pos = null; };
-    $('#c-ir').onclick = () => { const v = $('#c-fecha').value; if (!v) return; const t = Date.parse(v + 'Z') / 1000; if (!isFinite(t)) return; ponerModo('manual'); S.t = t; S.play = false; S.pos = null; };
-    $('#c-fecha').value = new Date().toISOString().slice(0, 16);
+    // atrás / adelante: funciona siempre; desde «Ahora» se parte de la hora que se ve
+    document.querySelectorAll('#c-saltos button').forEach(b => b.onclick = () => { if (S.modo !== 'manual') { ponerModo('manual'); S.vel = 1; } limpiar(); S.editando = false; S.t += +b.dataset.s; S.pos = null; S.sucio = true; pintarReloj(); });
+    $('#c-ahora').onclick = () => ponerModo('vivo');
+    // Fecha y hora: casillas de texto normales. Al entrar se selecciona todo: se escribe encima al primer clic. Enter = Ir.
+    const F = $('#c-fecha'), H_ = $('#c-hora'), er = $('#c-fh-err');
+    const ir = () => { const t = peruATiempo(F.value, H_.value, S.t); if (t == null) { er.hidden = false; clearTimeout(S.tErr); S.tErr = setTimeout(() => { er.hidden = true; }, 6000); return; }
+      er.hidden = true; S.editando = false; document.activeElement?.blur?.(); ponerModo('manual'); S.vel = 1; S.t = t; S.sucio = true; pintarReloj(); };
+    for (const x of [F, H_]) {
+      x.onfocus = () => { S.editando = true; };
+      x.onclick = () => { if (!x.dataset.sel) { x.dataset.sel = '1'; x.select(); } };
+      x.onblur = () => { delete x.dataset.sel; setTimeout(() => { const a = document.activeElement; if (a !== F && a !== H_ && !x.dataset.tocado) S.editando = false; }, 150); };
+      x.oninput = () => { x.dataset.tocado = F.dataset.tocado = '1'; er.hidden = true; };
+      x.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); limpiar(); ir(); } if (e.key === 'Escape') { limpiar(); er.hidden = true; S.editando = false; x.blur(); } };
+    }
+    const limpiar = () => { delete F.dataset.tocado; delete H_.dataset.tocado; };
+    $('#c-ir').onclick = () => { limpiar(); ir(); };
     // búsqueda
     const bu = $('#c-buscar'), sug = $('#c-sug');
     bu.oninput = () => { const q = bu.value.trim().toLowerCase(); if (!q || !S.lista) { sug.hidden = true; return; } const L = S.lista, r = [];
@@ -551,7 +567,7 @@
     if (q.get('z') != null) { S.zEnlace = +q.get('z'); const f = () => { if (W > 0) { S.m2.z = S.zEnlace; if (q.get('c')) S.m2.c = q.get('c').split(',').map(Number); limitar2d(); } else setTimeout(f, 200); }; setTimeout(f, 1500); }
     document.querySelectorAll('#c-vista button').forEach(x => x.classList.toggle('act', x.dataset.v === S.vista));
     if (q.get('sat')) { const n = +q.get('sat'); const f = () => { if (S.lista && A) { seleccionar(n, true); } else setTimeout(f, 300); }; setTimeout(f, 300); }
-    $('#c-pases-b').onclick = calcularPases;
+    $('#c-pases-b').onclick = calcularPases; $('#c-pases-h').onchange = $('#c-pases-el').onchange = $('#c-pases-solo').onchange = calcularPases;
     interaccion();
     window.addEventListener('resize', ajustar);
     requestAnimationFrame(cuadro);

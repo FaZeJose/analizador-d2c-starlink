@@ -792,8 +792,9 @@ class Handler(BaseHTTPRequestHandler):
                     return self._send(200, dict(t=t, pases=[], aviso="Falta la posición del observador."))
                 norad = g("norad")
                 return self._send(200, dict(t=t, pases=CAT.pases(t, obs, min(48.0, float(g("horas", "6"))),
-                                                                  float(g("elev", "25")),
-                                                                  norad=int(norad) if norad else None)))
+                                                                  float(g("elev", "0")),
+                                                                  norad=int(norad) if norad else None,
+                                                                  elev_max_min=float(g("max", "0")))))
             if que == "identificar":
                 return self._send(200, IDENT.pedir())
             if que == "sesiones":

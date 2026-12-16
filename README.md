@@ -21,11 +21,27 @@ cd analizador-d2c-starlink
 No compila nada. Al terminar aparece **Analizador D2C Starlink** en el menú de aplicaciones. El programa queda en
 `~/.local/opt/analizador-d2c-starlink`.
 
-| Orden | Qué hace |
-|---|---|
-| `git pull && ./instalar.sh` | actualiza y conserva tus datos |
-| `./instalar.sh --verificar` | comprueba la instalación |
-| `./instalar.sh --quitar` | desinstala y conserva tus datos |
+## Actualizar
+
+No hace falta volver a clonar. Cierra el programa y, en la carpeta que clonaste, ejecuta:
+
+```bash
+./actualizar.sh
+```
+
+Descarga solo los cambios, los instala y conserva tus datos. `./actualizar.sh --comprobar` solo dice si hay una versión
+nueva. Si ya borraste la carpeta, usa `~/.local/opt/analizador-d2c-starlink/actualizar.sh`.
+
+Si tienes la versión 1.0, que no trae esta orden, la primera vez usa `git pull && ./instalar.sh`.
+
+## Desinstalar
+
+```bash
+./uninstall.sh
+```
+
+Pregunta antes de borrar y te deja elegir si conservas tus datos. También está en
+`~/.local/opt/analizador-d2c-starlink/uninstall.sh`. Para comprobar una instalación: `./instalar.sh --verificar`.
 
 ## Conectar el USRP
 

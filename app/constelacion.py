@@ -18,6 +18,8 @@
 Números NORAD de 6 dígitos (> 339999, los Starlink más nuevos): sgp4 no los admite como etiqueta; se inicializan con
 número 0 y el NORAD real se guarda aparte.
 """
+import csv
+import io
 import json
 import math
 import os
@@ -41,7 +43,9 @@ DIR = os.path.join(RAIZ, "estado", "catalogo")
 ACTUAL = os.path.join(DIR, "starlink_actual.json")
 META = os.path.join(DIR, "meta.json")
 HIST_DTC = os.path.join(DIR, "historial_dtc.json")
-URL = "https://celestrak.org/NORAD/elements/gp.php?GROUP=starlink&FORMAT=json"
+# La MISMA dirección que usa Look4Sat (la app de celular), para que las dos trabajen con los mismos elementos. Trae todos
+# los satélites activos; aquí se guardan solo los Direct-to-Cell.
+URL = "https://celestrak.org/NORAD/elements/gp.php?GROUP=active&FORMAT=csv"
 # Respaldo: Space-Track (18th Space Defense Squadron, la fuente de la que bebe CelesTrak). Cuenta gratuita; las
 # credenciales se guardan SOLO en estado/catalogo/spacetrack.json (permisos 600, no se versiona).
 ST_BASE = "https://www.space-track.org"
@@ -103,6 +107,23 @@ def epoca_unix(rec):
 
 def es_dtc(rec):
     return bool(rec.get("_DTC")) or "DTC" in str(rec.get("OBJECT_NAME", "")).upper()
+
+
+def csv_a_omm(texto):
+    """CSV de CelesTrak (el formato que baja Look4Sat) -> registros OMM. Números como números, igual que en el JSON."""
+    out = []
+    for f in csv.DictReader(io.StringIO(texto.lstrip("\ufeff"))):
+        if not f.get("NORAD_CAT_ID") or not f.get("EPOCH"):
+            continue
+        for k, v in f.items():
+            if k in ("OBJECT_NAME", "OBJECT_ID", "EPOCH", "CLASSIFICATION_TYPE", "DATA_SOURCE") or v in (None, ""):
+                continue
+            try:
+                f[k] = int(v) if k in ("NORAD_CAT_ID", "EPHEMERIS_TYPE", "ELEMENT_SET_NO", "REV_AT_EPOCH") else float(v)
+            except (TypeError, ValueError):
+                pass
+        out.append(f)
+    return out
 
 
 def tle_a_omm(texto):
@@ -259,13 +280,15 @@ class Catalogo:
         return time.time() - t if t else None
 
     def actualizar(self, forzar=False, en_hilo=True):
-        """Descarga el grupo Starlink de CelesTrak. Respeta 2 h entre descargas aunque se fuerce."""
+        """Descarga los satélites activos de CelesTrak (lo mismo que Look4Sat). Respeta 2 h entre descargas aunque se fuerce."""
         e = self.edad_s()
         if e is not None and e < MIN_ENTRE_DESCARGAS:
             falta = int((MIN_ENTRE_DESCARGAS - e) / 60) + 1
-            raise ValueError(f"El catálogo se descargó hace {int(e / 60)} min. CelesTrak limita las descargas del "
-                             f"grupo Starlink: espera {falta} min más.")
-        if not forzar and e is not None and e < AUTO_CADA:
+            raise ValueError(f"El catálogo se descargó hace {int(e / 60)} min. CelesTrak limita las descargas: "
+                             f"espera {falta} min más.")
+        # si lo último salió de la copia y no de CelesTrak, se vuelve a intentar antes
+        de_celestrak = str(self.meta.get("fuente", "")).startswith("CelesTrak")
+        if not forzar and e is not None and e < (AUTO_CADA if de_celestrak else MIN_ENTRE_DESCARGAS):
             return False
         if self.descargando:
             raise ValueError("Ya se está descargando el catálogo.")
@@ -281,11 +304,12 @@ class Catalogo:
         errores = []
         try:
             req = urllib.request.Request(URL, headers={"User-Agent": "AnalizadorD2C/1.0 (catalogo Starlink)"})
-            with urllib.request.urlopen(req, timeout=25) as r:
-                datos = json.loads(r.read().decode("utf-8"))
-            if not isinstance(datos, list) or not datos or "NORAD_CAT_ID" not in datos[0]:
+            with urllib.request.urlopen(req, timeout=40) as r:
+                datos = csv_a_omm(r.read().decode("utf-8"))
+            if len(datos) < 1000:
                 raise ValueError("respuesta inesperada")
-            self.guardar(datos, fuente="CelesTrak (grupo starlink, OMM JSON)")
+            self.guardar(datos, fuente="CelesTrak (la misma base que Look4Sat)",
+                         total=sum("STARLINK" in str(d.get("OBJECT_NAME", "")).upper() for d in datos))
             self.descargando = False
             return
         except urllib.error.HTTPError as e:
@@ -378,16 +402,16 @@ class Catalogo:
             json.dump(dict(usuario=usuario, clave=clave), f)
 
     def importar(self, contenido, nombre="archivo"):
-        """Importa un JSON OMM (CelesTrak o Space-Track) o un texto TLE descargado a mano."""
+        """Importa un CSV o JSON OMM (CelesTrak o Space-Track) o un texto TLE descargado a mano."""
         txt = contenido.decode("utf-8", "replace") if isinstance(contenido, bytes) else contenido
         try:
             datos = json.loads(txt)
             if isinstance(datos, dict):
                 datos = [datos]
         except ValueError:
-            datos = tle_a_omm(txt)
+            datos = csv_a_omm(txt) if "NORAD_CAT_ID" in txt[:2000] else tle_a_omm(txt)
         if not datos or not isinstance(datos, list) or "NORAD_CAT_ID" not in datos[0]:
-            raise ValueError("No se reconoce el archivo: debe ser JSON OMM (CelesTrak/Space-Track) o TLE.")
+            raise ValueError("No se reconoce el archivo: debe ser CSV o JSON de CelesTrak/Space-Track, o TLE.")
         conocidos = {int(n) for n in self.hist}
         for d in datos:
             if int(d.get("NORAD_CAT_ID") or 0) in conocidos:
@@ -401,6 +425,12 @@ class Catalogo:
         for r in datos:
             k = int(r["NORAD_CAT_ID"])
             if k not in unicos or str(r.get("EPOCH")) > str(unicos[k].get("EPOCH")):
+                unicos[k] = r
+        # Como Look4Sat: nunca cambiar unos elementos por otros más viejos. La copia (TLE API) puede ir por detrás de lo
+        # que ya se bajó de CelesTrak.
+        for r in self.recs:
+            k = int(r["NORAD_CAT_ID"])
+            if k in unicos and epoca_unix(r) > epoca_unix(unicos[k]):
                 unicos[k] = r
         datos = list(unicos.values())
         # fuera los reentrados: elementos que dejaron de actualizarse (>= 20 días por detrás del más reciente del lote).
@@ -609,8 +639,10 @@ class Catalogo:
         out.sort(key=lambda f: -f[3])
         return out
 
-    def pases(self, t, obs, horas=6.0, elev_min=25.0, norad=None, paso_s=15.0):
-        """Pases sobre el observador en [t, t + horas]: subida, culminación (máx. elevación), bajada."""
+    def pases(self, t, obs, horas=6.0, elev_min=0.0, norad=None, paso_s=15.0, elev_max_min=0.0):
+        """Pases sobre el observador en [t, t + horas]: subida, culminación (máx. elevación), bajada.
+        Igual que Look4Sat: subida y bajada en el horizonte (elev_min = 0°) y solo los pases cuya elevación máxima supera
+        elev_max_min. Se buscan cada 15 s y se afinan cada 0,5 s."""
         if norad is not None:
             idx = [self._i(norad)]
         else:
@@ -646,10 +678,36 @@ class Catalogo:
                                     elev_max=round(float(el[j, m]), 1), az_subida=round(float(az[j, s])),
                                     az_culm=round(float(az[j, m])), az_bajada=round(float(az[j, e - 1])),
                                     dist_min_km=round(float(rng[j, s:e].min())),
-                                    duracion_s=t_baj - t_sub, en_curso=bool(t_sub <= t)))
-        out = [p for p in out if p["bajada"] >= t]       # solo los que no terminaron
+                                    duracion_s=t_baj - t_sub, en_curso=bool(t_sub <= t), _i=i))
+        # solo los que no terminaron y que pueden llegar a la elevación pedida (la máxima aún está sin afinar)
+        out = [p for p in out if p["bajada"] >= t and p["elev_max"] > elev_max_min - 15]
+        for p in out:
+            self._afinar_pase(p, obs, elev_min, paso_s, (float(ts[0]), float(ts[-1])))
+        out = [p for p in out if p["elev_max"] > elev_max_min]
         out.sort(key=lambda p: p["subida"])
         return out
+
+    def _afinar_pase(self, p, obs, elev_min, paso, lim):
+        """Subida, culminación y bajada de un pase cada 0,5 s (cerca del cenit el satélite recorre varios grados en 15 s)."""
+        d = np.arange(-paso, paso + 0.1, 0.5)
+        n = len(d)
+        tt = np.concatenate([p["subida"] + d, p["culminacion"] + d, p["bajada"] + d])
+        r, v, ok, _ = self.ecef(tt, [p.pop("_i")])
+        if not ok.all():
+            return
+        el, az, rng, _ = mirar(r[0], v[0], obs)
+        for k, nom, azn, sube in ((0, "subida", "az_subida", True), (2, "bajada", "az_bajada", False)):
+            if p[nom] <= lim[0] or p[nom] >= lim[1]:      # cortado por el borde del intervalo, no es un cruce
+                continue
+            e, x = el[k * n:(k + 1) * n], tt[k * n:(k + 1) * n]
+            c = np.nonzero((e[:-1] < elev_min) & (e[1:] >= elev_min) if sube else (e[:-1] >= elev_min) & (e[1:] < elev_min))[0]
+            if len(c):
+                c = int(c[0])
+                p[nom] = float(x[c] + 0.5 * (elev_min - e[c]) / (e[c + 1] - e[c]))
+                p[azn] = round(float(az[k * n + c]))
+        m = n + int(np.argmax(el[n:2 * n]))
+        p.update(culminacion=float(tt[m]), elev_max=round(float(el[m]), 1), az_culm=round(float(az[m])),
+                 dist_min_km=round(float(rng[n:2 * n].min())), duracion_s=p["bajada"] - p["subida"])
 
     # ---------- identificación eNB <-> satélite ----------
     def identificar(self, medidas, obs, fc_hz, max_candidatos=10):

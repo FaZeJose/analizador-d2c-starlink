@@ -106,14 +106,14 @@
     <h3>¿Cuánto dura? (satélites DTC a ~360 km, vistos desde la UNSA)</h3>
     <table><tr><th>Elevación mínima</th><th>Duración media</th><th>Pase más largo (sobre tu cabeza)</th><th>Uso</th></tr>
       <tr><td>0° (horizonte)</td><td>≈ 7,7 min</td><td>≈ 10 min</td><td>«Le queda» de la tabla «Sobre el horizonte»</td></tr>
-      <tr><td>10°</td><td>≈ 4,6 min</td><td>≈ 6 min</td><td>valor típico en Look4Sat</td></tr>
+      <tr><td>10°</td><td>≈ 4,6 min</td><td>≈ 6 min</td><td>el satélite ya se separó del horizonte</td></tr>
       <tr class="marca"><td>25°</td><td>≈ 2,4 min</td><td>≈ 3,2 min</td><td>donde un satélite DTC puede dar servicio</td></tr></table>
     <p class="fuentes">Calculado con el catálogo DTC actual (774, 448 y 232 pases en 6 h). Altura mediana de los DTC: 360 km (350–372 km); inclinaciones 43°, 53° y 55°.</p>
     <h3>¿Por qué no 15 minutos?</h3>
     <p>La duración depende de la <b>altura</b>: más alto, más lento cruza el cielo y más grande es su zona de cobertura. Los satélites DTC vuelan muy bajos (~360 km), así que cruzan el cielo en menos de 10 min. Los 12–15 min son de órbitas de 700–850 km, como los meteorológicos NOAA o los Starlink de internet más altos. La ISS (~420 km) da pases de unos 10 min.</p>
     <div class="caja">Cada satélite tiene varios <b>haces</b> y te cambia de uno a otro mientras pasa: en las grabaciones un mismo PCI dura del orden de 1 min, y un satélite (eNB) unos pocos minutos. Siempre hay varios DTC a la vista: la cobertura es continua aunque cada uno esté poco tiempo.</div>
     <h3>Comparar con Look4Sat</h3>
-    <p>Pon en Look4Sat la misma posición (−16,4053, −71,5246, 2330 m) y la misma elevación mínima que en «Próximos pases». Usa los mismos datos (CelesTrak) y el mismo modelo (SGP4): las horas de AOS/LOS deben coincidir en segundos si los elementos son del mismo día.</p></div>`; } };
+    <p>Las dos usan los mismos datos (CelesTrak), el mismo modelo de órbita (SGP4) y cuentan el pase igual: desde que el satélite aparece en el horizonte (0°) hasta que se esconde. Para que las horas coincidan, pon en Look4Sat la misma posición que en este programa (la de la UNSA es −16,4053, −71,5246, 2330 m), deja apagada la hora UTC y actualiza sus datos el mismo día. Comprobado con su código: menos de 1 segundo de diferencia con los mismos datos.</p></div>`; } };
 
   // --------------------------------------------------------------------------------------------------------------
   P.ident = { titulo: 'Cómo se identifica el satélite de cada señal', html: () => `<div class="doc">
@@ -286,7 +286,7 @@
       <tr><td>CRS</td><td>símbolos 0 y 4 de cada ranura, cada 6 subportadoras, desplazadas PCI mod 6</td><td>estimación del canal; RSRP oficial</td><td>estimación del canal del SIB1</td></tr>
       <tr><td>PDSCH: SIB1</td><td>sf 5 de las tramas pares; se renueva cada 80 ms</td><td>PLMN, TAC, Cell ID, programación de los demás SIB</td><td>«mib_sib sib1» (srsRAN_4G): combina repeticiones</td></tr>
       <tr><td>PDSCH: SI (SIB2, SIB3…)</td><td>ventanas de «si-WindowLength» cada «si-Periodicity»</td><td>acceso aleatorio, reselección…</td><td>aún no decodificados (van bajo la terrestre)</td></tr></table>
-    <p>En la pestaña <b>Satélites → Estructura de la trama</b> está el dibujo de una trama, de 32 tramas (SIB1 y ventanas SI de la D2C) y de un PRB con las CRS de cada PCI, con los valores decodificados: en la D2C Entel, 25 PRB, 1 puerto, CP normal, CFI 3, SIB1 con MCS 5 en 2 PRB y DCI 1A con agregación 6, ventana SI de 20 ms, SI-1 (SIB2) y SI-2 (SIB3) cada 320 ms.</p>
+    <p>En la pestaña <b>Satélites → Estructura de la trama</b> está el dibujo de una trama, de 32 tramas (SIB1 y ventanas SI de la D2C) y de un PRB con las CRS de cada PCI, con los valores decodificados: en la D2C Entel, 25 PRB, 1 puerto, CP normal, CFI 3, SIB1 con MCS 5 en 6 PRB (DCI formato 1A), ventana SI de 20 ms, SI-1 (SIB2) y SI-2 (SIB3) cada 320 ms.</p>
     <h3>Qué cambia frente a una celda terrestre</h3>
     <ul><li>Nada en la estructura: es la misma trama. Cambian los <b>valores</b>: 1 antena, CFI 3 (más control, más robusto), SIB1 con MCS bajo, q-RxLevMin −124 dBm (acepta señal muy débil), TAC que cambia con el haz/satélite.</li>
       <li>Cada haz es una celda con su PCI; un satélite (eNB) tiene varios haces.</li>

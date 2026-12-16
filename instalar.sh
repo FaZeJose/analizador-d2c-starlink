@@ -9,7 +9,7 @@ ORIGEN="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
 DESTINO="${DESTINO:-$HOME/.local/opt/analizador-d2c-starlink}"
 DATOS_APP="${XDG_DATA_HOME:-$HOME/.local/share}"
 ACCESO="$DATOS_APP/applications/lte.analizador_d2c_starlink.desktop"
-PROGRAMA=(app motor herramientas licencias LICENSE LICENCIAS.md README.md)
+PROGRAMA=(app motor herramientas licencias LICENSE LICENCIAS.md README.md VERSION actualizar.sh uninstall.sh)
 ok(){ echo "  ✔ $*"; }; mal(){ echo "  ✖ $*"; }; falla(){ echo; echo "✖ $*" >&2; exit 1; }
 
 en_uso(){ pgrep -u "$(id -u)" -f "$DESTINO/(app|motor)/[a-z_]+\.py" >/dev/null || pgrep -u "$(id -u)" -f "$DESTINO/entorno/uhd/bin/" >/dev/null; }
@@ -28,11 +28,7 @@ verificar(){
 case "${1:-}" in
   "") ;;
   --verificar) [ -d "$DESTINO" ] || falla "No está instalado."; verificar; exit ;;
-  --quitar)
-    en_uso && falla "Cierra el programa antes de desinstalarlo."
-    rm -f "$ACCESO"; for x in "${PROGRAMA[@]}" entorno entorno.nuevo; do rm -rf "${DESTINO:?}/$x"; done
-    rmdir "$DESTINO" 2>/dev/null && echo "✔ Desinstalado." || echo "✔ Desinstalado. Tus datos siguen en $DESTINO"
-    exit 0 ;;
+  --quitar) exec "$ORIGEN/uninstall.sh" --conservar ;;
   *) sed -n '2,5p' "$0" | sed 's/^# \?//'; exit 1 ;;
 esac
 
@@ -77,10 +73,13 @@ for x in "${PROGRAMA[@]}"; do rm -rf "${DESTINO:?}/$x"; cp -r "$ORIGEN/$x" "$DES
 version(){ /usr/bin/python3 -c 'import json,sys; print(int(json.load(open(sys.argv[1]))["version"]))' "$1" 2>/dev/null || echo -1; }
 mkdir -p "$DESTINO"/{permisos,estado,registros,logs}
 if [ "$(version "$ORIGEN/permisos/admins.json")" -gt "$(version "$DESTINO/permisos/admins.json")" ]; then cp "$ORIGEN/permisos/admins.json" "$DESTINO/permisos/"; fi
+echo "$ORIGEN" > "$DESTINO/.origen"
 ok "$DESTINO"
 
 echo "4/4  Icono y comprobación"
 bash "$DESTINO/app/instalar_app.sh" >/dev/null || falla "No se pudo crear el icono del menú"
 verificar || falla "La instalación no quedó completa (ver arriba)."
-echo; echo "✔ Instalado. Ábrelo desde el menú de aplicaciones: «Analizador D2C Starlink»."
+git -C "$ORIGEN" rev-parse HEAD > "$DESTINO/.instalado" 2>/dev/null   # para saber si hay una versión nueva
+echo; echo "✔ Instalada la versión $(cat "$DESTINO/VERSION"). Ábrela desde el menú de aplicaciones: «Analizador D2C Starlink»."
+echo "  Para actualizar más adelante:  $DESTINO/actualizar.sh"
 echo "  Para usar el USRP X300 por cable de red, una sola vez:  $DESTINO/herramientas/configurar_red_usrp.sh"

@@ -170,7 +170,9 @@ code{font:12.5px var(--mono);color:#0b5c80;background:#eef6fa;border-radius:4px;
 .reloj{font:600 21px var(--fuente);color:var(--titulo);letter-spacing:.3px;font-variant-numeric:tabular-nums}
 .reloj2{font-size:13px;color:var(--muted)}
 #c-vel button{padding:5px 8px}
-.c-tiempo input[type=datetime-local]{width:auto}
+.c-tiempo.otra{background:#fff6e6;border-color:#f0b64a}
+.c-tiempo .fh{width:112px;text-align:center;font-variant-numeric:tabular-nums}.c-tiempo #c-hora{width:92px}
+#c-saltos button{padding:5px 8px}
 .sat-card{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-top:8px}
 .ident-e{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-top:8px;background:var(--panel2)}
 .ident-e h3{margin:0 0 4px;font-size:15px;font-weight:600;display:flex;gap:8px;align-items:center;flex-wrap:wrap;color:var(--titulo)}
@@ -447,12 +449,13 @@ code{font:12.5px var(--mono);color:#0b5c80;background:#eef6fa;border-radius:4px;
           <div class="mapa-aviso" id="c-aviso">Para acercar: pellizca el panel táctil o usa <b>Ctrl + rueda</b> · para mover: arrastra</div>
           <div class="tip" id="c-tip" hidden></div>
         </div>
-        <div class="c-tiempo">
+        <div class="c-tiempo" id="c-tiempo">
           <div><div class="reloj" id="c-reloj">—</div><div class="reloj2" id="c-reloj2"></div></div>
-          <div class="seg" id="c-modo"><button data-v="vivo" title="Hora actual">En vivo</button><button data-v="sesion" title="La hora de la señal que se está siguiendo (o la del final de la sesión)">Hora de la sesión</button><button data-v="manual" title="Tiempo simulado">Manual</button></div>
-          <div style="display:flex;gap:4px;align-items:center"><button id="c-menos" title="10 min atrás">−10 min</button><button id="c-play">❚❚</button><button id="c-mas" title="10 min adelante">+10 min</button></div>
+          <div class="seg" id="c-modo"><button data-v="vivo" title="Hora actual de Perú">Ahora</button><button data-v="sesion" title="La hora de la señal que se está siguiendo (o la del final de la sesión)">Hora de la sesión</button><button data-v="manual" title="Elegir otra fecha y hora">Otra hora</button></div>
+          <button id="c-ahora" class="prim" hidden>Volver a ahora</button>
+          <div style="display:flex;gap:4px;align-items:center"><div class="seg" id="c-saltos"><button data-s="-3600">−1 h</button><button data-s="-600">−10 min</button><button data-s="-60">−1 min</button><button data-s="60">+1 min</button><button data-s="600">+10 min</button><button data-s="3600">+1 h</button></div><button id="c-play" title="Pausa / seguir">❚❚</button></div>
           <div class="seg" id="c-vel"><button data-v="1">×1</button><button data-v="10">×10</button><button data-v="60">×60</button><button data-v="300">×300</button><button data-v="600">×600</button></div>
-          <div style="display:flex;gap:6px;align-items:center"><input type="datetime-local" id="c-fecha" step="1" title="Fecha y hora en UTC"><button id="c-ir">Ir (UTC)</button></div>
+          <div style="display:flex;gap:6px;align-items:center"><label for="c-fecha" style="margin:0">Fecha</label><input class="fh" id="c-fecha" inputmode="numeric" autocomplete="off" placeholder="día/mes/año" title="Día/mes/año, por ejemplo 16/12/2026"><label for="c-hora" style="margin:0">Hora</label><input class="fh" id="c-hora" autocomplete="off" placeholder="14:30" title="Hora de Perú, por ejemplo 14:30"><button id="c-ir">Ir</button><span class="error" id="c-fh-err" style="margin:0" hidden>Escribe la fecha como 16/12/2026 y la hora como 14:30</span></div>
           <div class="nota" id="c-modo-nota" style="margin:0;flex-basis:100%"></div>
         </div>
       </div>
@@ -462,11 +465,11 @@ code{font:12.5px var(--mono);color:#0b5c80;background:#eef6fa;border-radius:4px;
         <div class="c-subp" id="c-sub-pases" hidden>
           <div style="display:flex;gap:8px;align-items:end;flex-wrap:wrap;margin-bottom:8px">
             <div><label>Horas desde la hora del mapa</label><select id="c-pases-h" style="width:auto"><option>2</option><option selected>6</option><option>12</option><option>24</option></select></div>
-            <div><label>Elevación mínima</label><select id="c-pases-el" style="width:auto"><option value="0">0° (horizonte)</option><option value="10" selected>10°</option><option>15</option><option>20</option><option>25</option><option>30</option><option>40</option><option>60</option></select></div>
+            <div><label>Pases que suben a más de</label><select id="c-pases-el" style="width:auto"><option value="0">0° (todos)</option><option value="10">10°</option><option value="16" selected>16° (como Look4Sat)</option><option value="25">25°</option><option value="40">40°</option><option value="60">60°</option></select></div>
             <label style="display:flex;gap:6px;align-items:center;margin:0 0 6px"><input type="checkbox" id="c-pases-solo"> solo el seleccionado</label>
             <button id="c-pases-b" class="prim">Calcular pases</button></div>
           <div class="error" id="c-pases-err" hidden></div>
-          <div id="c-t-pases"></div><div class="nota" id="c-pases-nota">Pases de los satélites DTC sobre el observador: sirven para planear capturas con el X300.</div><div class="nota">Para compararlo con <b>Look4Sat</b>, pon en sus ajustes la misma posición y la misma elevación mínima: usa los mismos datos (CelesTrak) y el mismo modelo (SGP4).</div></div>
+          <div id="c-t-pases"></div><div class="nota" id="c-pases-nota">Pases de los satélites DTC sobre el observador: sirven para planear capturas con el X300.</div><div class="nota">Para que coincida con <b>Look4Sat</b>: en el celular pon la misma posición que tiene este programa, deja apagada la opción de hora UTC y actualiza sus datos el mismo día. Las horas de aparición y puesta deben salir iguales, con unos segundos de diferencia.</div></div>
         <div class="c-subp" id="c-sub-cat" hidden><div id="c-t-cat"></div><div class="nota">Todos los satélites Starlink Direct-to-Cell (llevan «[DTC]» en el nombre) del último catálogo. «SGP4 no calcula» = reentró o sus elementos son demasiado viejos para esa fecha.</div></div>
       </div>
     </div>
@@ -485,13 +488,13 @@ code{font:12.5px var(--mono);color:#0b5c80;background:#eef6fa;border-radius:4px;
       <div class="card"><h2>eNB de la sesión → satélite</h2><div id="c-ident"><div class="nota" style="margin:0">Sin sesión con SIB1 todavía.</div></div></div>
       <div class="card"><h2>Catálogo de elementos orbitales</h2>
         <div id="c-cat"><div class="nota" style="margin:0">Cargando…</div></div>
-        <div style="display:flex;gap:8px;margin-top:10px"><button id="c-act" class="prim" style="flex:1">Actualizar ahora</button><button id="c-imp" style="flex:1" title="JSON OMM de CelesTrak o Space-Track, o un archivo TLE">Importar archivo…</button><input type="file" id="c-imp-f" accept=".json,.txt,.tle,.3le" hidden></div>
+        <div style="display:flex;gap:8px;margin-top:10px"><button id="c-act" class="prim" style="flex:1">Actualizar ahora</button><button id="c-imp" style="flex:1" title="CSV o JSON de CelesTrak o Space-Track, o un archivo TLE">Importar archivo…</button><input type="file" id="c-imp-f" accept=".csv,.json,.txt,.tle,.3le" hidden></div>
         <div class="error" id="c-act-err" hidden></div>
         <details style="margin-top:10px"><summary>Respaldo: Space-Track (opcional)</summary>
           <div class="nota">Si CelesTrak no responde, la app usa sola la <b>TLE API</b> (tle.ivanstanojevic.me), una copia pública de los TLE de CelesTrak que no pide cuenta. Space-Track es un tercer respaldo opcional. <b>Space-Track</b> (18th Space Defense Squadron, de donde CelesTrak toma los datos) da los mismos elementos con una cuenta gratuita (space-track.org → «Create Account»). Usuario y clave se guardan solo en esta PC (<code>estado/catalogo/spacetrack.json</code>, permisos 600).</div>
           <div class="fila"><div><label>Usuario (correo)</label><input id="c-st-u" autocomplete="off"></div><div><label>Clave</label><input id="c-st-c" type="password" autocomplete="new-password"></div></div>
           <button id="c-st-g" style="margin-top:8px;width:100%">Guardar</button><div class="nota" id="c-st-nota"></div>
-          <div class="nota">Otra opción: descarga a mano <code>celestrak.org/NORAD/elements/gp.php?GROUP=starlink&amp;FORMAT=json</code> desde otra red (p. ej. datos del celular) e impórtalo con «Importar archivo…».</div></details>
+          <div class="nota">Otra opción: descarga a mano <code>celestrak.org/NORAD/elements/gp.php?GROUP=active&amp;FORMAT=csv</code> desde otra red (p. ej. datos del celular) e impórtalo con «Importar archivo…».</div></details>
         <button class="info-b" data-info="sgp4" style="margin-top:10px">Cómo se calculan las posiciones</button>
       </div>
     </div>
@@ -575,6 +578,7 @@ code{font:12.5px var(--mono);color:#0b5c80;background:#eef6fa;border-radius:4px;
   <div class="error" id="priv-err" hidden></div><div class="nota ok" id="priv-ok" hidden></div>
 </div></div>
 
+<script src="/js/hora.js"></script>
 <script src="/js/tabla.js"></script>
 <script src="/js/constelacion.js"></script>
 <script src="/js/ventanas.js"></script>
@@ -583,6 +587,7 @@ code{font:12.5px var(--mono);color:#0b5c80;background:#eef6fa;border-radius:4px;
 <script src="/js/usrp.js"></script>
 <script src="/js/privado.js"></script>
 <script>
+const HP=window.HoraPeru;   // todo lo que se ve va en hora de Perú
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const SERIES=['--s1','--s2','--s3','--s4','--s5','--s6','--s7','--s8'].map(v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim());
@@ -775,7 +780,7 @@ function pintar(d){
   $('#b-det').disabled=!ocupado; actCanal(); $('#fpga-aviso').hidden=ocupado||!d.fpga_distinta;
   if(d.inicio && d.inicio.duracion && u){ $('#barra').hidden=false; const t0=(d.cfg&&+d.cfg.t0)||0; $('#barra div').style.width=Math.min(100,100*(u.seg+t0)/d.inicio.duracion)+'%'; } else $('#barra').hidden=true;
   if(u){
-    $('#hora').textContent=u.t_utc.slice(11,19)+' UTC'+(d.inicio&&d.inicio.duracion?` · s ${u.seg+((d.cfg&&+d.cfg.t0)||0)}`:'');
+    $('#hora').textContent=HP.hora(u.t_utc)+' (Perú)'+(d.inicio&&d.inicio.duracion?` · s ${u.seg+((d.cfg&&+d.cfg.t0)||0)}`:'');
     const r=u.ref||{}; $('#r-pci').textContent=r.pci??'—';
     $('#r-earfcn').textContent= r.earfcn!=null? `EARFCN ${r.earfcn} (${fmt(r.f_mhz,1)} MHz)${r.modo==='auto'?' · elegida sola':''}` : (r.modo==='no'?'ninguna':'buscando…');
     $('#r-estado').innerHTML= ter? '<span class="etq">no aplica (celda terrestre)</span>' : (r.modo==='no'? '<span class="etq w">sin referencia</span>' : (r.pci!=null? '<span class="etq ok">confirmada</span>' : '<span class="etq w">buscando</span>'));
@@ -819,13 +824,13 @@ function evTexto(e){
 function pintarEventos(lista){
   evUlt=lista; const vis=lista.filter(e=>EV_T[e.tipo]&&(evFiltro==='todos'||EV_G[evFiltro].includes(e.tipo))).slice().reverse();
   $('#ev-n').textContent=lista.length? `${vis.length} de ${lista.length}`:'';
-  const html=vis.map(e=>{ const [cl,et]=EV_T[e.tipo], h=(e.t_utc||e.res?.t_utc||'').slice(11,19), x=evTexto(e); if(x==null) return '';
+  const html=vis.map(e=>{ const [cl,et]=EV_T[e.tipo], h=HP.hora(e.t_utc||e.res?.t_utc), x=evTexto(e); if(x==null) return '';
     const sinSib=e.tipo==='sib1'&&!e.res.sib1_ok;
     return `<div class="ev"><span class="h">${h||''}</span><span class="t ${e.tipo==='fin'&&e.error?'err':(sinSib?'sis':cl)}">${sinSib?(e.res.mib_ok||e.res.mib_prb?'MIB':'Sin MIB'):et}</span><span class="x">${x}</span></div>`; }).join('');
   const box=$('#eventos'); if(box._h!==html){ box.innerHTML=html||'<div class="ev-vacio">Sin eventos todavía.</div>'; box._h=html; } }
 
 // ---------- tablas de celdas ----------
-const hhmmss=t=>t?t.slice(11,19):'—';
+const hhmmss=t=>HP.hora(t);
 function bwTxt(prb, prbCfg){ if(prb==null) return '<span class="nd">—</span>'; const t=`${fmt(BW[prb]??prb*0.2,BW[prb]%1?1:0)} MHz`;
   return prbCfg&&prb!==prbCfg? `<span style="color:var(--warn)" title="El MIB dice ${prb} PRB y estás extrayendo ${prbCfg} PRB: cambia el ancho de banda a ${t}">${t} ⚠</span>` : t; }
 function estadoCelda(c,h){ return c.espuria? '<span class="etq w" title="Posible falsa detección: nunca dio MIB y su Doppler no cambia (un satélite siempre lo cambia)">¿falsa?</span>' : (h.sib1_ok? '<span class="etq ok">SIB1</span>' : (c.pci==null?'<span class="etq">PSS</span>':((h.mib_ok||h.mib_prb)?'<span class="etq">MIB</span>':'<span class="etq">PCI</span>'))); }
@@ -839,7 +844,7 @@ const tbAhora=new Tabla('#tb-ahora',{ id:'celdas_ahora2', clave:c=>c.id??('p'+c.
   conjuntos:{ 'Esencial':['hora','pci','enb','sat','tac','plmn','rsrp','snr','dop','estado'], 'Radio':['hora','pci','rsrp','rsrq','rssi','snr','dop','deriva','estado'], 'Identidad':['hora','pci','eci','enb','sat','celda','tac','plmn','banda','earfcn','bw','estado'] },
   columnas:[
     {k:'pci',t:'PCI (haz)',izq:true,fija:true,valor:c=>c.pci,html:c=>pciHtml(c.pci),d:'Identidad física de la celda (PSS/SSS). En la D2C cada haz es una celda con su PCI.'},
-    {k:'hora',t:'Hora',u:'UTC',izq:true,valor:c=>c.t_utc,html:c=>hhmmss(c.t_utc)+(segG(c.seg)!=null?` <span class="nd">s ${segG(c.seg)}</span>`:'')},
+    {k:'hora',t:'Hora',u:'Perú',izq:true,valor:c=>c.t_utc,html:c=>hhmmss(c.t_utc)+(segG(c.seg)!=null?` <span class="nd">s ${segG(c.seg)}</span>`:'')},
     {k:'eci',t:'Cell ID',tipo:'num',valor:c=>c.eci??H_(c).eci,d:'ECI de 28 bits (el que muestra el teléfono) = eNB × 256 + celda local'},
     {k:'enb',t:'eNB',tipo:'num',valor:c=>c.enb??H_(c).enb,html:c=>{const e=c.enb??H_(c).enb; return e==null?'<span class="nd">—</span>':`<span class="sw" style="background:${colEnb(String(e))}"></span>${e}`;},d:'En la D2C, el eNB es el satélite'},
     {k:'sat',t:'Satélite (probable)',izq:true,valor:c=>satDe(c.enb??H_(c).enb)?.nombre,html:c=>satHtml(c.enb??H_(c).enb),d:'Satélite DTC que mejor explica la señal de ese eNB (elementos orbitales oficiales + Doppler residual)'},
@@ -855,7 +860,7 @@ const tbAhora=new Tabla('#tb-ahora',{ id:'celdas_ahora2', clave:c=>c.id??('p'+c.
     {k:'snr',t:'SNR',u:'dB',tipo:'num',dec:1,valor:c=>c.snr_db,d:'Satelital: SINR medida con la PSS (los demás haces cuentan como interferencia). Terrestre: RSRP sobre el ruido térmico.'},
     {k:'dop',t:'Doppler res.',u:'Hz',tipo:'num',dec:0,valor:c=>c.cfo_corr_hz??c.cfo_hz,d:'Doppler residual (lo que queda tras la precompensación del satélite), corregido con la referencia terrestre'},
     {k:'deriva',t:'Deriva',u:'µs/s',tipo:'num',dec:3,valor:c=>c.deriva_corr_us_s,oculta:true},
-    {k:'desde',t:'Visto desde',u:'UTC',izq:true,valor:c=>c.desde,html:c=>hhmmss(c.desde)},
+    {k:'desde',t:'Visto desde',u:'Perú',izq:true,valor:c=>c.desde,html:c=>hhmmss(c.desde)},
     {k:'estado',t:'Estado',izq:true,valor:c=>estadoTxt(c,H_(c)),html:c=>estadoCelda(c,H_(c)),d:'SIB1 = identidad completa; MIB = celda real sin SIB1 todavía; PCI = solo PSS/SSS'},
   ]});
 const tbSesion=new Tabla('#tb-sesion',{ id:'celdas_sesion', clave:r=>r.pci+'_'+r.desde, orden:{k:'desde',dir:1}, altoMax:320, claseFila:r=>r.esp?'esp':'',
@@ -870,8 +875,8 @@ const tbSesion=new Tabla('#tb-sesion',{ id:'celdas_sesion', clave:r=>r.pci+'_'+r
     {k:'tac',t:'TAC',tipo:'num',valor:r=>H_(r).tac},
     {k:'plmn',t:'PLMN',izq:true,valor:r=>(H_(r).plmn||[]).map(p=>p.mcc+'-'+p.mnc).join(',')||null},
     {k:'bw',t:'BW',valor:r=>H_(r).mib_prb,html:r=>bwTxt(H_(r).mib_prb,(estado.inicio||{}).prb),oculta:true},
-    {k:'desde',t:'Desde',u:'UTC',izq:true,valor:r=>r.desde,html:r=>hhmmss(r.desde)},
-    {k:'hasta',t:'Hasta',u:'UTC',izq:true,valor:r=>r.hasta,html:r=>hhmmss(r.hasta)},
+    {k:'desde',t:'Desde',u:'Perú',izq:true,valor:r=>r.desde,html:r=>hhmmss(r.desde)},
+    {k:'hasta',t:'Hasta',u:'Perú',izq:true,valor:r=>r.hasta,html:r=>hhmmss(r.hasta)},
     {k:'segs',t:'Segundo de la grabación',izq:true,oculta:true,valor:r=>segG(r.s0),html:r=>segG(r.s0)!=null?`${segG(r.s0)}–${segG(r.s1)}`:'<span class="nd">—</span>'},
     {k:'dur',t:'Duración',u:'s',tipo:'num',valor:r=>r.n},
     {k:'rsrp',t:'RSRP máx',u:'dBm',tipo:'num',dec:1,valor:r=>r.rsrp},
@@ -913,7 +918,7 @@ function pintarDetalle(){
     ...canalDet(h),['Ancho de banda (MIB)',h.mib_prb?`${BW[h.mib_prb]} MHz (${h.mib_prb} PRB)`:null],['Puertos de antena',h.puertos],
     ['RSRP',ult?fmt(ult.rsrp_dbm)+' dBm':null],['RSRQ',ult?fmt(ult.rsrq_db)+' dB':null],['RSSI',ult?fmt(ult.rssi_dbm)+' dBm':null],['SNR',ult?fmt(ult.snr_db)+' dB':null],
     ['Doppler residual',ult?fmt(ult.cfo_corr_hz??ult.cfo_hz,0)+' Hz':null],['Deriva del retardo',ult?fmt(ult.deriva_corr_us_s,3)+' µs/s':null],
-    ['Último SIB1',h.t_utc?hhmmss(h.t_utc)+' UTC':null]];
+    ['Último SIB1',h.t_utc?hhmmss(h.t_utc):null]];
   $('#det-kv').innerHTML=kv.map(([a,b])=>`<span>${a}</span><b>${b==null||b===''?'<span class="nd">—</span>':b}</b>`).join('');
   // evolución de la métrica para ese PCI (últimos 10 min)
   const cv=$('#g-d'); if(!cv.offsetParent) return; const [g,W,H]=prepCanvas(cv); g.clearRect(0,0,W,H); const L=54,R=10,T=8,B=24;
@@ -925,7 +930,7 @@ function pintarDetalle(){
   const X=t=>L+(t-xa)/(xb-xa)*(W-L-R), Y=v=>T+(1-(v-ya)/(yb-ya))*(H-T-B);
   g.font=TEMA.fuente; g.fillStyle=TEMA.eje; g.strokeStyle=TEMA.rej; g.lineWidth=1;
   for(const v of ticks(ya,yb,4)){ g.beginPath(); g.moveTo(L,Y(v)); g.lineTo(W-R,Y(v)); g.stroke(); g.textAlign='right'; g.fillText(fmt(v,0),L-6,Y(v)+4); }
-  g.textAlign='center'; for(const s2 of ticks(0,xb-xa,5)) g.fillText(new Date((xa+s2)*1000).toISOString().slice(11,19),X(xa+s2),H-6);
+  g.textAlign='center'; for(const s2 of ticks(0,xb-xa,5)) g.fillText(HP.hora((xa+s2)),X(xa+s2),H-6);
   g.strokeStyle=color(selPCI)===OTROS?TEMA.texto:color(selPCI); g.lineWidth=1.8; g.beginPath(); let prev=null; for(const [t,v] of pts){ (prev==null||t-prev>3)?g.moveTo(X(t),Y(v)):g.lineTo(X(t),Y(v)); prev=t; } g.stroke();
 }
 
@@ -936,7 +941,7 @@ const tbIdent=new Tabla('#tb-ident',{ id:'ident', clave:e=>e.enb, orden:{k:'ini'
   columnas:[
     {k:'enb',t:'eNB',izq:true,fija:true,valor:e=>e.enb,html:e=>`<span class="sw" style="background:${colEnb(String(e.enb))}"></span>${e.enb}`},
     {k:'pcis',t:'Haces (PCI)',izq:true,valor:e=>e.pcis.join(', ')},
-    {k:'ini',t:'Recibido',u:'UTC',izq:true,valor:e=>e.t_ini,html:e=>`${new Date(e.t_ini*1000).toISOString().slice(11,19)}–${new Date(e.t_fin*1000).toISOString().slice(11,19)}`},
+    {k:'ini',t:'Recibido',u:'Perú',izq:true,valor:e=>e.t_ini,html:e=>`${HP.hora(e.t_ini)}–${HP.hora(e.t_fin)}`},
     {k:'n',t:'Medidas',u:'s',tipo:'num',valor:e=>e.n_medidas},
     {k:'sat',t:'Satélite probable',izq:true,valor:e=>(e.candidatos.find(c=>c.norad===e.mejor)||{}).nombre,html:e=>{const c=e.candidatos.find(c=>c.norad===e.mejor); return c?`<b>${esc(c.nombre)}</b> <span class="nd">NORAD ${c.norad}</span>`:'<span class="nd">ninguno</span>';}},
     {k:'conf',t:'Confianza',izq:true,valor:e=>e.confianza,html:e=>`<span class="etq ${CONF[e.confianza]||''}">${e.confianza}</span>`},
@@ -954,13 +959,13 @@ function candsHtml(e, clic){ return `<table><thead><tr><th>Candidato</th><th>NOR
 function pintarCands(){ const e=identSel!=null&&ident&&ident.res? ident.res.enbs.find(x=>x.enb===identSel):null; if(e) pintarCandsDe(e); }
 function pintarIdent(){
   const d=ident||{}; const r=d.res;
-  $('#id-estado').textContent= d.calculando? 'calculando…' : (d.aviso||d.error||(r?`calculado ${new Date(r.t*1000).toISOString().slice(11,19)} UTC · ${d.n_medidas} medidas`:''));
+  $('#id-estado').textContent= d.calculando? 'calculando…' : (d.aviso||d.error||(r?`calculado ${HP.hora(r.t)} · ${d.n_medidas} medidas`:''));
   tbIdent.datos(r?r.enbs:[]); pintarCands();
   // panel en «Constelación DTC»
   $('#c-ident').innerHTML= !r||!r.enbs.length? `<div class="nota" style="margin:0">${esc(d.aviso||'Sin eNB con SIB1 todavía.')}</div>` :
     r.enbs.map(e=>{ const c=e.candidatos.find(c=>c.norad===e.mejor);
       return `<div class="ident-e"><h3><span class="sw" style="background:${colEnb(String(e.enb))}"></span>eNB ${e.enb} <span class="etq ${CONF[e.confianza]||''}">${e.confianza}</span>${c?` <button class="tbl-b" data-ver="${e.enb}" style="margin-left:auto">Ver</button>`:''}</h3>
-        <div class="nota" style="margin:0">${c?`<b style="color:var(--text)">${esc(c.nombre)}</b> · `:''}PCI ${e.pcis.join(', ')} · ${new Date(e.t_ini*1000).toISOString().slice(11,19)}–${new Date(e.t_fin*1000).toISOString().slice(11,19)} UTC · ${e.n_medidas} s</div>
+        <div class="nota" style="margin:0">${c?`<b style="color:var(--text)">${esc(c.nombre)}</b> · `:''}PCI ${e.pcis.join(', ')} · ${HP.hora(e.t_ini)}–${HP.hora(e.t_fin)} · ${e.n_medidas} s</div>
         ${e.aviso?`<div class="aviso" style="margin:4px 0 0">${esc(e.aviso)}</div>`:''}</div>`; }).join('');
 }
 
@@ -974,7 +979,7 @@ const tbSesG=new Tabla('#tb-sesg',{ id:'sesiones_guardadas', clave:f=>f.ses+'_'+
     {k:'enb',t:'eNB',izq:true,fija:true,valor:f=>f.e.enb,html:f=>`<span class="sw" style="background:${colEnb(String(f.e.enb))}"></span>${f.e.enb}`},
     {k:'sat',t:'Satélite',izq:true,valor:f=>f.c?.nombre,html:f=>f.c?`<b>${esc(f.c.nombre.replace(' [DTC]',''))}</b> <span class="nd">NORAD ${f.c.norad}</span>`:'<span class="nd">—</span>'},
     {k:'conf',t:'Confianza',izq:true,valor:f=>f.e.confianza,html:f=>`<span class="etq ${CONF[f.e.confianza]||''}">${f.e.confianza}</span>`},
-    {k:'ini',t:'Recibido',u:'UTC',izq:true,valor:f=>f.e.t_ini,html:f=>`${new Date(f.e.t_ini*1000).toISOString().slice(0,10)} ${new Date(f.e.t_ini*1000).toISOString().slice(11,19)}–${new Date(f.e.t_fin*1000).toISOString().slice(11,19)}`},
+    {k:'ini',t:'Recibido',u:'Perú',izq:true,valor:f=>f.e.t_ini,html:f=>`${HP.fecha(f.e.t_ini)} ${HP.hora(f.e.t_ini)}–${HP.hora(f.e.t_fin)}`},
     {k:'pcis',t:'Haces (PCI)',izq:true,valor:f=>f.e.pcis.join(', ')},
     {k:'el',t:'Elevación',izq:true,valor:f=>f.c?.el_media,html:f=>f.c?`${fmt(f.c.el_min,0)}–${fmt(f.c.el_max,0)}°`:'—',d:'Elevación del satélite vista desde el observador mientras se recibía'},
     {k:'n',t:'Segundos',tipo:'num',valor:f=>f.e.n_medidas},
@@ -1027,7 +1032,7 @@ function lineChart(id, campo, etiqueta, dec){
   for(const v of ticks(ya,yb,4)){ g.beginPath(); g.moveTo(L,Y(v)); g.lineTo(W-R,Y(v)); g.stroke(); g.textAlign='right'; g.fillText(fmt(v,Math.abs(v)<10&&dec?dec:0),L-6,Y(v)+4); }
   if(ya<0&&yb>0){ g.strokeStyle=TEMA.cero; g.beginPath(); g.moveTo(L,Y(0)); g.lineTo(W-R,Y(0)); g.stroke(); }
   g.textAlign='center';
-  for(const s of ticks(0,xb-xa,6)){ const t=xa+s; const d=new Date(t*1000); g.fillText(d.toISOString().slice(11,19),X(t),H-6); }
+  for(const s of ticks(0,xb-xa,6)){ const t=xa+s; g.fillText(HP.hora(t),X(t),H-6); }
   g.lineWidth=2; g.lineJoin='round';
   for(const k of ks){ g.strokeStyle=color(+k); g.beginPath(); let prev=null;
     for(const [t,v] of pts[k]){ if(prev!=null && t-prev>3) g.moveTo(X(t),Y(v)); else if(prev==null) g.moveTo(X(t),Y(v)); else g.lineTo(X(t),Y(v)); prev=t; } g.stroke(); }
@@ -1043,7 +1048,7 @@ function hoverChart(id){
     const g=cv.getContext('2d'); g.strokeStyle=TEMA.eje; g.lineWidth=1; g.setLineDash([3,3]); g.beginPath(); g.moveTo(x,8); g.lineTo(x,c.H-24); g.stroke(); g.setLineDash([]);
     for(const [k,v] of filas){ g.fillStyle=color(+k); g.strokeStyle=TEMA.borde; g.lineWidth=2; g.beginPath(); g.arc(x,c.Y(v),4.5,0,7); g.fill(); g.stroke(); }
     if(!filas.length){tip.hidden=true;return;}
-    tip.innerHTML=`<div class="h">${new Date(t*1000).toISOString().slice(11,19)} UTC</div>`+filas.map(([k,v])=>`<div><i style="background:${color(+k)}"></i>PCI ${k}: <b>${fmt(v,c.dec||0)}</b></div>`).join('');
+    tip.innerHTML=`<div class="h">${HP.hora(t)}</div>`+filas.map(([k,v])=>`<div><i style="background:${color(+k)}"></i>PCI ${k}: <b>${fmt(v,c.dec||0)}</b></div>`).join('');
     tip.hidden=false; tip.style.left=Math.min(x+70, r.width-150)+'px'; tip.style.top='60px'; };
   cv.onmouseleave=()=>{tip.hidden=true; dibujarTodo();};
 }
@@ -1119,7 +1124,7 @@ window.addEventListener('resize',()=>{ dibujarTodo(); if(hist) pintarHist(); pin
 
 // ---------- satélites: historial de potencia por eNB ----------
 let hist=null, histT=0;
-const fh=t=>t? t.slice(0,10)+' '+t.slice(11,19):'—';
+const fh=t=>HP.fechaHora(t);
 async function cargarHist(){ histT=Date.now(); if(Date.now()-tSesG>60000) cargarSesG(false); try{ hist=await api('/api/historial'); }catch(e){ return; } pintarHist(); }
 function sesionesHist(){ const m={}; for(const r of Object.values(hist.anteriores||{})) for(const [k,v] of Object.entries(r.sesiones)) if(!m[k]||v.primera<m[k]) m[k]=v.primera;
   if(hist.sesion) delete m[hist.sesion]; return Object.entries(m).sort((a,b)=>a[1]<b[1]?1:-1); }
@@ -1132,7 +1137,7 @@ const tbHses=new Tabla('#tb-hses',{ id:'sat_sesion', clave:s=>s.enb, orden:{k:'p
     {k:'sat',t:'Satélite probable',izq:true,valor:s=>satDe(s.enb)?.nombre,html:s=>satHtml(s.enb)},
     {k:'haces',t:'Haces (PCI · celda)',izq:true,valor:s=>Object.values(s.haces||{}).map(h=>h.pci+(h.celda!=null?' · '+h.celda:'')).join(', ')},
     {k:'tac',t:'TAC',izq:true,valor:s=>(s.tacs||[]).join(', ')||null},
-    {k:'pri',t:'Visto',u:'UTC',izq:true,valor:s=>s.primera,html:s=>`${(s.primera||'').slice(11,19)}–${(s.ultima||'').slice(11,19)}`},
+    {k:'pri',t:'Visto',u:'Perú',izq:true,valor:s=>s.primera,html:s=>`${HP.hora(s.primera)}–${HP.hora(s.ultima)}`},
     {k:'seg',t:'Segundos',tipo:'num',valor:s=>s.segundos},
     {k:'rmax',t:'RSRP máx',u:'dBm',tipo:'num',dec:1,valor:s=>s.rsrp_max},
     {k:'rmed',t:'RSRP mediana',u:'dBm',tipo:'num',dec:1,valor:s=>s.rsrp_mediana},
@@ -1142,15 +1147,15 @@ const tbHtodos=new Tabla('#tb-htodos',{ id:'sat_historial', clave:t=>t.e, orden:
     {k:'e',t:'eNB',izq:true,fija:true,valor:t=>+t.e},
     {k:'sat',t:'Satélite identificado',izq:true,valor:t=>(t.sat||satGuardado(t.e))?.nombre,html:t=>{const s=satGuardado(t.e)||t.sat; return s?`${esc(s.nombre.replace(' [DTC]',''))} <span class="etq ${CONF[s.confianza]||''}">${s.confianza}</span>`:'<span class="nd">—</span>';}},
     {k:'n',t:'Sesiones',tipo:'num',valor:t=>t.n},
-    {k:'pri',t:'Primera vez',u:'UTC',izq:true,valor:t=>t.pri,html:t=>fh(t.pri)},
-    {k:'ult',t:'Última vez',u:'UTC',izq:true,valor:t=>t.ult,html:t=>fh(t.ult)},
+    {k:'pri',t:'Primera vez',u:'Perú',izq:true,valor:t=>t.pri,html:t=>fh(t.pri)},
+    {k:'ult',t:'Última vez',u:'Perú',izq:true,valor:t=>t.ult,html:t=>fh(t.ult)},
     {k:'haces',t:'Haces',izq:true,valor:t=>t.haces.join(', ')},
     {k:'tac',t:'TAC',izq:true,valor:t=>t.tacs.join(', ')},
     {k:'rmax',t:'RSRP máx',u:'dBm',tipo:'num',dec:1,valor:t=>t.rmax},
   ]});
 function pintarHist(){
   if(!hist) return; const sel=$('#h-sesion'), ant=sel.value;
-  const ops=[[hist.sesion||'','Sesión actual'+(hist.sesion?'':' (sin datos)')]].concat(sesionesHist().map(([k,t])=>[k,'Sesión '+fh(t)+' UTC']));
+  const ops=[[hist.sesion||'','Sesión actual'+(hist.sesion?'':' (sin datos)')]].concat(sesionesHist().map(([k,t])=>[k,'Sesión '+fh(t)]));
   sel.innerHTML=ops.map(([k,t])=>`<option value="${k}">${t}</option>`).join(''); if(ops.some(o=>o[0]===ant)) sel.value=ant;
   const S=datosSesion(sel.value); const es=Object.keys(S).sort((a,b)=>S[a].primera<S[b].primera?-1:1); es.forEach(colEnb);
   tbHses.datos(es.map(e=>Object.assign({enb:e},S[e])));
@@ -1173,7 +1178,7 @@ function grafHist(S, es, cursor){
   const X=t=>L+(t-xa)/(xb-xa)*(W-L-R), Y=v=>T+(1-(v-ya)/(yb-ya))*(H-T-B);
   g.font=TEMA.fuente; g.fillStyle=TEMA.eje; g.strokeStyle=TEMA.rej; g.lineWidth=1;
   for(const v of ticks(ya,yb,4)){ g.beginPath(); g.moveTo(L,Y(v)); g.lineTo(W-R,Y(v)); g.stroke(); g.textAlign='right'; g.fillText(fmt(v,0),L-6,Y(v)+4); }
-  g.textAlign='center'; for(const s of ticks(0,xb-xa,6)){ const t=xa+s; g.fillText(new Date(t*1000).toISOString().slice(11,19),X(t),H-6); }
+  g.textAlign='center'; for(const s of ticks(0,xb-xa,6)){ const t=xa+s; g.fillText(HP.hora(t),X(t),H-6); }
   g.lineWidth=2; g.lineJoin='round';
   for(const e of ks){ g.strokeStyle=colEnb(e); g.beginPath(); let prev=null; for(const [t,v] of pts[e]){ if(prev==null||t-prev>3) g.moveTo(X(t),Y(v)); else g.lineTo(X(t),Y(v)); prev=t; } g.stroke(); }
   gh={S,es,pts,ks,X,Y,xa,xb,L,R,W,H};
@@ -1181,7 +1186,7 @@ function grafHist(S, es, cursor){
     for(const e of ks){ let best=null; for(const p of pts[e]) if(!best||Math.abs(p[0]-t)<Math.abs(best[0]-t)) best=p; if(best&&Math.abs(best[0]-t)<(xb-xa)/150+2) filas.push([e,best]); }
     g.strokeStyle=TEMA.eje; g.lineWidth=1; g.setLineDash([3,3]); g.beginPath(); g.moveTo(cursor,T); g.lineTo(cursor,H-B); g.stroke(); g.setLineDash([]);
     for(const [e,p] of filas){ g.fillStyle=colEnb(e); g.strokeStyle=TEMA.borde; g.lineWidth=2; g.beginPath(); g.arc(X(p[0]),Y(p[1]),4.5,0,7); g.fill(); g.stroke(); }
-    return filas.length? `<div class="h">${new Date(t*1000).toISOString().slice(11,19)} UTC</div>`+filas.map(([e,p])=>`<div><i style="background:${colEnb(e)}"></i>eNB ${e}: <b>${fmt(p[1],1)} ${col===1?'dBm':'dB'}</b></div>`).join('') : null; }
+    return filas.length? `<div class="h">${HP.hora(t)}</div>`+filas.map(([e,p])=>`<div><i style="background:${colEnb(e)}"></i>eNB ${e}: <b>${fmt(p[1],1)} ${col===1?'dBm':'dB'}</b></div>`).join('') : null; }
 }
 $('#g-h').onmousemove=ev=>{ const tip=$('#tip-h'); if(!gh){tip.hidden=true;return;} const r=$('#g-h').getBoundingClientRect(), x=ev.clientX-r.left;
   if(x<gh.L||x>gh.W-gh.R){tip.hidden=true; grafHist(gh.S,gh.es); return;} const html=grafHist(gh.S,gh.es,x);
