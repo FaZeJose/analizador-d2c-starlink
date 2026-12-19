@@ -43,24 +43,61 @@ Si tienes la versión 1.0, que no trae esta orden, la primera vez usa `git pull 
 Pregunta antes de borrar y te deja elegir si conservas tus datos. También está en
 `~/.local/opt/analizador-d2c-starlink/uninstall.sh`. Para comprobar una instalación: `./instalar.sh --verificar`.
 
-## Conectar el USRP
+## Cómo usarlo, paso a paso
 
-1. Conecta el X300 por cable de red (puerto SFP+ 0, 1 GbE).
-2. Configura la tarjeta de red, una sola vez:
-   `~/.local/opt/analizador-d2c-starlink/herramientas/configurar_red_usrp.sh`
-3. En la pestaña **USRP** pulsa «Comprobar». Si la FPGA es de otra versión de UHD, la app guía la actualización.
+Antes de empezar, conecta el X300 por cable de red (puerto SFP+ 0, 1 GbE) y configura la tarjeta de red **una sola vez**:
 
-## Usar
+```bash
+~/.local/opt/analizador-d2c-starlink/herramientas/configurar_red_usrp.sh
+```
+
+### Paso 1 · Comprobar el USRP
+
+Abre la pestaña **USRP** y pulsa **Comprobar el USRP** (1). Si todo está bien, a la derecha aparecen el modelo, la IP
+y la versión de la FPGA (2). Si la FPGA es de otra versión de UHD, la misma pestaña guía la actualización.
+
+![Paso 1: comprobar el USRP](capturas/1_usrp.png)
+
+### Paso 2 · Elegir la celda que se va a seguir
+
+En la pestaña **Seguimiento**, recuadro **Celda a seguir**, deja marcado **Satelital (D2C)** y pulsa el botón
+**Starlink D2C Entel · B2 950** (1). Con eso quedan la **banda 2** (2) y el **EARFCN 950** (3). Debajo debe salir el
+mensaje en verde «✓ Bajada 1965,0 MHz…». Si sale en rojo, la banda o el EARFCN están mal.
+
+![Paso 2: banda 2, EARFCN 950](capturas/2_celda.png)
+
+### Paso 3 · Iniciar el seguimiento
+
+En **Señal en vivo**, los **argumentos del X300** (1) ya vienen escritos: `type=x300,addr=192.168.10.2`. Solo cámbialos
+si tu X300 tiene otra IP. Pulsa **Iniciar seguimiento** (2). Si el X300 no responde, aparece un aviso rojo que dice qué
+revisar.
+
+![Paso 3: iniciar el seguimiento](capturas/3_iniciar.png)
+
+### Paso 4 · Ver los satélites recibidos
+
+En **Celdas vistas en esta sesión** aparece cada haz recibido. Cuando se decodifica su SIB1 salen el **eNB y el
+satélite** (1) y el **PLMN** (2). El número del eNB es el del satélite: eNB 11447 = STARLINK-11447.
+
+![Paso 4: celdas y satélites](capturas/4_celdas.png)
+
+### Paso 5 · Constelación DTC
+
+En **Constelación DTC** se ven los satélites Direct-to-Cell en el mapa, en hora de Perú. Busca uno por nombre o número
+(1) y a la derecha salen su elevación, cuánto le queda sobre el horizonte y su Doppler (2). En «Próximos pases» están
+las horas de aparición y puesta, igual que en Look4Sat.
+
+![Paso 5: constelación](capturas/5_constelacion.png)
+
+Pon tu posición en «Observador»: con ella se calcula qué satélites tienes encima. El menú ⋮ explica cada medida.
 
 | Pestaña | Contenido |
 |---|---|
 | Seguimiento | celdas recibidas, potencia, SNR, Doppler, PLMN, TAC y Cell ID |
 | Constelación DTC | posición y próximos pases de los satélites Direct-to-Cell |
 | Satélites | satélites identificados y su historial |
-| Registro | eventos de la sesión |
+| Registro | eventos de la sesión y sesiones anteriores |
 | USRP | comprobación del equipo y de su FPGA |
-
-Pon tu posición en «Observador»: con ella se calcula qué satélites tienes encima. El menú ⋮ explica cada medida.
 
 ## Si algo falla
 
