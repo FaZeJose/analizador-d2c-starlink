@@ -137,6 +137,12 @@ class App(Gtk.Application):
         if self.ventana:
             self.ventana.present()
             return
+        # la interfaz es clara: menús desplegables (los <select>) y diálogos en tema claro aunque Ubuntu esté en oscuro
+        ajustes = Gtk.Settings.get_default()
+        if ajustes is not None:
+            ajustes.set_property("gtk-application-prefer-dark-theme", False)
+            if "dark" in (ajustes.get_property("gtk-theme-name") or "").lower():
+                ajustes.set_property("gtk-theme-name", ajustes.get_property("gtk-theme-name").replace("-dark", "").replace("-Dark", ""))
         self.ventana = Gtk.ApplicationWindow(application=self, title=self.nombre)
         self.ventana.set_default_size(1400, 900)
         self.ventana.set_icon_from_file(str(ICONO))

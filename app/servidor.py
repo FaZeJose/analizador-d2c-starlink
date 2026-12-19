@@ -179,6 +179,9 @@ class Motor:
         self.logs = collections.deque(maxlen=400)
         self.ultimo = None
         self.inicio = None
+        self.parada = None            # por qué se detuvo solo (se muestra UNA vez, en un aviso fijo)
+        self.por_usuario = False      # se pulsó «Detener»
+        self.t_dato = time.time()     # último segundo de señal recibido (para avisar si dejan de llegar datos)
         self.fin = None
         self.haces = {}
         self.fpga_distinta = False
@@ -222,6 +225,7 @@ class Motor:
         self._seguir(ruta_log)
 
     def detener(self):
+        self.por_usuario = True
         pid = self.info.get("pid")
         if pid and vivo(pid):
             try:
@@ -252,6 +256,8 @@ class Motor:
                 time.sleep(0.3)
             with self.lock:
                 self.fin = time.time()
+                if not terminado:
+                    self.parada = self._motivo_parada()
             try:
                 self.guardar_historial()
             except Exception:
@@ -268,6 +274,36 @@ class Motor:
         if not terminado:
             threading.Thread(target=periodico, daemon=True).start()
 
+    def _motivo_parada(self):
+        """Si el seguimiento terminó sin pulsar «Detener» (o con error), una explicación corta para la pantalla."""
+        if self.por_usuario:
+            return None
+        cfg = self.info.get("cfg") or {}
+        fin = next((e for e in reversed(self.eventos) if e.get("tipo") == "fin"), None)
+        rc = self.proc.poll() if self.proc is not None else None
+        if fin and not fin.get("error") and cfg.get("fuente") == "archivo":
+            return None                               # la grabación terminó normalmente
+        logs = list(self.logs)
+        msg = next((l for l in reversed(logs) if "No se pudo" in l or "Error" in l or "error" in l), None)
+        if msg:
+            msg = msg[10:] if msg[:2].isdigit() and msg[8:10] == "  " else msg
+            msg = msg.split("\n")[0]
+        usrp = bool(fin and fin.get("error") == "usrp") or (cfg.get("fuente") == "usrp" and msg is not None
+                                                            and ("X300" in msg or "UHD" in msg or "USRP" in msg))
+        if usrp:
+            corto = "No se pudo usar el X300." if not self.ultimo else "Se perdió la conexión con el X300."
+            return dict(tipo="usrp", titulo=corto, detalle=(msg or "")[:400], t=time.time(),
+                        que_hacer="Revisa que esté encendido y el cable de red conectado, espera 30 s y pulsa "
+                                  "«Iniciar seguimiento» otra vez. La pestaña «USRP» lo comprueba.")
+        if cfg.get("fuente") == "usrp":
+            return dict(tipo="motor", titulo="El seguimiento se detuvo solo.", t=time.time(),
+                        detalle=(msg or (logs[-1] if logs else f"terminó con código {rc}"))[:400],
+                        que_hacer="Mira la pestaña «Registro» para el detalle y vuelve a iniciar.")
+        if rc not in (0, None):
+            return dict(tipo="motor", titulo="El análisis de la grabación se detuvo con un error.", t=time.time(),
+                        detalle=(msg or (logs[-1] if logs else f"código {rc}"))[:400], que_hacer="Mira la pestaña «Registro».")
+        return None
+
     def _linea(self, l):
         with self.lock:
             if l.startswith("@@S "):
@@ -276,6 +312,7 @@ class Motor:
                 except ValueError:
                     return
                 self.n += 1
+                self.t_dato = time.time()
                 casc = d.pop("cascada", None)
                 if casc:
                     self.cascada.append(dict(casc, i=self.n, seg=d.get("seg")))
@@ -425,7 +462,8 @@ class Motor:
                         cascada=[c for c in self.cascada if c["i"] > desde][-120:],
                         eventos=list(self.eventos)[-80:], logs=list(self.logs)[-150:],
                         haces=self.haces, cfg=self.info.get("cfg"),
-                        csv=(self.inicio or {}).get("csv"))
+                        csv=(self.inicio or {}).get("csv"), parada=self.parada,
+                        sin_datos_s=round(time.time() - self.t_dato) if self.corriendo() else 0)
 
 
 MOTORX = None
@@ -433,6 +471,50 @@ CAT = None
 IDENT = None
 SESIONES = None
 COPIA = None
+
+
+_RESUMEN = {}
+
+
+def registros():
+    """Las sesiones guardadas en registros/ (cada inicio crea un archivo; nunca se borran) con un resumen."""
+    import csv as _csv
+    out = []
+    for ruta in sorted(glob.glob(os.path.join(REG, "analizador_*.csv")), reverse=True)[:200]:
+        st = os.stat(ruta)
+        clave = (ruta, st.st_size, st.st_mtime)
+        if clave not in _RESUMEN:
+            pcis, enbs, t0, t1, rsrp, n = set(), set(), None, None, None, 0
+            try:
+                with open(ruta, newline="") as f:
+                    for fila in _csv.DictReader(f):
+                        n += 1
+                        t = fila.get("t_utc")
+                        t0 = t0 or t
+                        t1 = t or t1
+                        if fila.get("pci"):
+                            pcis.add(int(float(fila["pci"])))
+                        if fila.get("enb"):
+                            enbs.add(int(float(fila["enb"])))
+                        if fila.get("rsrp_dbm"):
+                            v = float(fila["rsrp_dbm"])
+                            rsrp = v if rsrp is None or v > rsrp else rsrp
+            except Exception:
+                pass
+            dur = None
+            if t0 and t1:
+                try:
+                    dur = datetime.fromisoformat(t1).timestamp() - datetime.fromisoformat(t0).timestamp()
+                except ValueError:
+                    pass
+            _RESUMEN[clave] = dict(t_ini=t0, t_fin=t1, duracion_s=dur, pcis=sorted(pcis), enbs=sorted(enbs),
+                                   rsrp_max=rsrp, filas=n)
+        nombre = os.path.basename(ruta)
+        partes = nombre[:-4].split("_")
+        out.append(dict(_RESUMEN[clave], archivo=nombre, kb=round(st.st_size / 1024),
+                        banda=next((p[1:] for p in partes if p.startswith("b") and p[1:].isdigit()), None),
+                        earfcn=next((p[1:] for p in partes if p.startswith("e") and p[1:].isdigit()), None)))
+    return out
 
 
 def fc_actual():
@@ -753,8 +835,11 @@ class Handler(BaseHTTPRequestHandler):
                               {"Cache-Control": "max-age=86400"})
         if u.path.startswith("/api/cons/"):
             return self._cons_get(u.path[10:], q)
+        if u.path == "/api/registros":
+            return self._send(200, dict(registros=registros()))
         if u.path == "/api/csv":
-            ruta = (MOTORX.inicio or {}).get("csv")
+            nom = os.path.basename(q.get("f", [""])[0])
+            ruta = os.path.join(REG, nom) if nom.startswith("analizador_") and nom.endswith(".csv") else (MOTORX.inicio or {}).get("csv")
             if not ruta or not os.path.exists(ruta):
                 return self._send(404, {"error": "todavía no hay registro"})
             return self._send(200, open(ruta, "rb").read(), "text/csv; charset=utf-8",

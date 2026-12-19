@@ -72,6 +72,14 @@ button:disabled{opacity:.45;cursor:default}
 .nota{font-size:13px;color:var(--muted);margin-top:8px}
 .aviso{font-size:13px;color:var(--warn);margin-top:8px}
 .error{font-size:13px;color:var(--err);margin-top:8px}
+select option,select optgroup{background:#fff;color:#0f2a3d}
+.alerta{border-radius:12px;padding:10px 12px;margin-top:10px;font-size:13.5px;line-height:1.4;border:1px solid}
+.alerta b{display:block;font-size:14.5px;margin-bottom:2px}
+.alerta.mal{background:#fdecec;border-color:#e39b9b;color:#7a1f1f}
+.alerta.ojo{background:#fff6e6;border-color:#f0b64a;color:#6b4300}
+.alerta .acc{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}.alerta .acc button{padding:4px 10px;font-size:13px}
+.alerta small{display:block;opacity:.8;margin-top:4px;word-break:break-word}
+input.campo-mal,select.campo-mal{border-color:var(--err);outline:2px solid #f3b8b8}
 .trama-sel{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}.trama-sel .act{background:var(--navy);color:#fff;border-color:var(--navy)}
 .trama-grid{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(300px,1fr);gap:16px;align-items:start}
 @media (max-width:1200px){.trama-grid{grid-template-columns:1fr}}
@@ -316,6 +324,7 @@ code{font:12.5px var(--mono);color:#0b5c80;background:#eef6fa;border-radius:4px;
       </div>
       <div class="barra" id="barra" hidden><div></div></div>
       <div class="error" id="err-f" hidden></div>
+      <div class="alerta" id="alerta" hidden></div>
       <div class="aviso" id="fpga-aviso" hidden>La FPGA del X300 es de otra versión de UHD y no se puede abrir. <button class="chip" id="b-fpga">Actualizar la FPGA</button></div>
     </div>
 
@@ -532,9 +541,10 @@ code{font:12.5px var(--mono);color:#0b5c80;background:#eef6fa;border-radius:4px;
   </div>
 
   <!-- ===================== REGISTRO ===================== -->
-  <div class="tab" id="t-reg" style="flex-direction:column;gap:12px;min-height:0">
+  <div class="tab" id="t-reg" style="flex-direction:column;gap:12px;min-height:0;overflow:auto">
     <div class="card" style="display:flex;gap:10px;align-items:center"><span id="csvtxt" class="nota" style="margin:0;flex:1">—</span><a id="b-csv" href="/api/csv" download><button>Descargar CSV</button></a></div>
-    <div class="card" style="flex:1;min-height:0;display:flex;flex-direction:column"><h2>Registro del motor</h2><pre class="log" id="log"></pre></div>
+    <div class="card"><h2>Sesiones anteriores <span class="der nota" style="margin:0">cada «Iniciar» crea un registro nuevo; los anteriores no se borran</span></h2><div id="tb-regs"></div></div>
+    <div class="card" style="flex:1;min-height:300px;display:flex;flex-direction:column"><h2>Registro del motor</h2><pre class="log" id="log"></pre></div>
   </div>
 
   <!-- ===================== USRP: comprobar y actualizar la FPGA ===================== -->
@@ -656,10 +666,13 @@ function actCanal(){ const r=revisarCanal(), m=$('#ref_modo').value; $('#ref_n')
       if(r.f-0.54<lo||r.f+0.54>hi){ t+=` ✗ La grabación elegida (${fmt(lo,1)}–${fmt(hi,1)} MHz) no contiene este canal.`; cls='mal'; }
       else if(r.f-r.bw*0.45<lo||r.f+r.bw*0.45>hi) t+=` Aviso: la grabación (${fmt(lo,1)}–${fmt(hi,1)} MHz) corta parte del canal; el centro (PSS/SSS/MIB) está completo.`; } }
   if(r.ok && fuente==='usrp' && r.f<1200) t+=' Aviso: comprueba que la tarjeta del X300 baje a esta frecuencia (la CBX empieza en 1,2 GHz).';
-  for(const q of ['#canal-info','#priv-canal']){ const e=$(q); e.textContent=t; e.className='nota '+cls; }
-  $('#ref-nota').textContent= tipo==='terrestre'? 'Celda terrestre: no hace falta referencia (la celda está quieta; su CFO es el error del propio receptor).'
+    $('#ref-nota').textContent= tipo==='terrestre'? 'Celda terrestre: no hace falta referencia (la celda está quieta; su CFO es el error del propio receptor).'
     : 'La referencia es una celda terrestre (quieta) que sirve para descontar el error del oscilador del receptor. En automático se elige sola. Ver «Referencia terrestre» más abajo.';
-  $('#b-ini').disabled=$('#priv-iniciar').disabled=ocupado||!r.ok; pintarCopia(); return r; }
+    const d2c=r.ok&&tipo!=='terrestre'&&!(+$('#banda').value===2&&+$('#earfcn').value===950);
+  if(d2c){ t+=' ⚠ Aviso: en Perú la señal Starlink D2C está en la banda 2, EARFCN 950 (botón «Starlink D2C Entel · B2 950»). En otro canal probablemente no encuentres satélites.'; cls='aviso'; }
+  for(const q of ['#canal-info','#priv-canal']){ const e=$(q); e.textContent=t; e.className=cls==='aviso'?'aviso':'nota '+cls; }
+  $('#earfcn').classList.toggle('campo-mal',!r.ok&&!!banda()); $('#banda').classList.toggle('campo-mal',!banda());
+  $('#b-ini').disabled=ocupado; $('#priv-iniciar').disabled=ocupado||!r.ok; pintarCopia(); return r; }
 ['earfcn','ref_n'].forEach(i=>$('#'+i).oninput=actCanal); $('#ref_modo').onchange=actCanal;
 $('#banda').onchange=()=>{const b=banda(); if(b){const n=+$('#earfcn').value; if(!(n>=b.earfcn[0]&&n<=b.earfcn[1])) $('#earfcn').value=Math.round((b.earfcn[0]+b.earfcn[1])/2);} actCanal(); cargarGrabaciones();};
 $('#prb').onchange=()=>{actCanal(); cargarGrabaciones();}; $('#earfcn').onchange=cargarGrabaciones;
@@ -716,7 +729,20 @@ function leerForm(){return {fuente, tipo, archivo:$('#archivo').value, t0:$('#t0
   antena:$('#antena').value};}
 function err(id,t){const e=$(id); e.hidden=!t; e.textContent=t||'';}
 async function iniciarCon(f, donde){err(donde); try{ await api('/api/iniciar',Object.assign(leerForm(),{fuente:f})); serie=[]; cascada.length=0; versionCasc++; estado.n=0; ident=null; for(const k in colorPCI) delete colorPCI[k]; poll(); return true; }catch(e){err(donde,e.message); return false;} }
-$('#b-ini').onclick=()=>iniciarCon('usrp','#err-f');
+$('#b-ini').onclick=()=>{ const r=actCanal();
+  if(!r.ok){ alerta({tipo:'mal',titulo:'Configuración incorrecta: no se inició.',detalle:r.txt,que_hacer:'Corrige la banda o el EARFCN en «Celda a seguir». Para Starlink D2C en Perú: banda 2 y EARFCN 950.'}); $('#canal-info').scrollIntoView({block:'center',behavior:'smooth'}); return; }
+  if(!String($('#usrp_args').value).trim()){ alerta({tipo:'mal',titulo:'Faltan los argumentos del X300.',que_hacer:'Escribe type=x300,addr=192.168.10.2'}); return; }
+  alertaCerrada=null; $('#alerta').hidden=true; iniciarCon('usrp','#err-f'); };
+// Un solo aviso fijo (no se acumulan): por qué se detuvo, configuración mala o que dejaron de llegar datos.
+let alertaCerrada=null;
+function alerta(a){ const e=$('#alerta'); if(!a){ e.hidden=true; return; }
+  e.className='alerta '+(a.tipo==='ojo'?'ojo':'mal');
+  e.innerHTML=`<b>${esc(a.titulo)}</b>${a.que_hacer?esc(a.que_hacer):''}${a.detalle?`<small>${esc(a.detalle)}</small>`:''}<div class="acc">${a.usrp?'<button data-a="usrp">Ir a «USRP»</button>':''}${a.cerrable!==false?'<button data-a="ok">Entendido</button>':''}</div>`;
+  e.hidden=false; e.querySelectorAll('button').forEach(b=>b.onclick=()=>{ if(b.dataset.a==='usrp') irTab('usrp'); else { alertaCerrada=a.t||a.titulo; e.hidden=true; } }); }
+function pintarAlerta(d){
+  if(d.corriendo && d.sin_datos_s>=8 && d.cfg?.fuente==='usrp') return alerta({tipo:'ojo',cerrable:false,titulo:`No llegan datos del X300 desde hace ${d.sin_datos_s} s.`,que_hacer:'Revisa el cable de red y la alimentación. Si vuelve, el aviso se quita solo; si no, pulsa «Detener» e inicia otra vez.'});
+  const p=d.parada; if(!d.corriendo && p && alertaCerrada!==p.t) return alerta(Object.assign({usrp:p.tipo==='usrp'},p));
+  const e=$('#alerta'); if(!e.hidden && e.classList.contains('ojo') && !e.querySelector('[data-a=ok]')) e.hidden=true; }
 $('#b-det').onclick=async()=>{ try{ await api('/api/detener',{}); }catch(e){err('#err-f',e.message);} };
 // grados: decimal (−16.4053, también con coma) o grados/minutos/segundos con N/S/E/W/O (16°24'19"S, 16 24 19 S)
 function grados(txt, eje){ let t=String(txt||'').trim().replace(/−/g,'-').replace(/,/g,'.'); if(!t) return null;
@@ -793,9 +819,10 @@ function pintar(d){
     $('#cortes').textContent=(u.espectro&&u.espectro.cortes_mhz.length)? 'filtro: borra '+u.espectro.cortes_mhz.map(c=>`${fmt(c[0],2)}…${fmt(c[1],2)} MHz del centro`).join(', ') : 'filtro: sin cortes';
   }
   pintarCeldas(u?u.celdas||[]:[], d.haces||{});
-  pintarEventos(d.eventos||[]);
+  pintarEventos(d.eventos||[]); pintarAlerta(d);
   $('#log').textContent=(d.logs||[]).join('\n');
-  $('#csvtxt').textContent=d.csv? 'Registro de esta sesión: '+d.csv : 'Todavía no hay registro.';
+  $('#csvtxt').textContent=d.csv? 'Registro de esta sesión: '+d.csv.split('/').pop()+' (carpeta «registros» del programa)' : 'Todavía no hay registro.';
+  if($('#t-reg').classList.contains('act') && (Date.now()-tRegs>15000 || d.corriendo!==regsCorria)){ regsCorria=d.corriendo; cargarRegs(); }
   $('#h-titulo').textContent= ter? 'Señal recibida por eNB (estación base)' : 'Señal recibida por satélite (eNB)';
   if($('#t-sat').classList.contains('act') && Date.now()-histT>5000) cargarHist();
   if(d.nuevo){ liberarColores(); dibujarTodo(); pintadoUnaVez=true; }
@@ -1227,6 +1254,21 @@ document.addEventListener('click',ev=>{ if(!ev.target.closest('#menu')) $('#menu
 document.addEventListener('keydown',ev=>{ if(ev.key==='Escape') $('#menu').hidden=true; });
 
 Cons.montar(); Usrp.montar(); Priv.montar();
+let tRegs=0, regsCorria=null;
+const durTxt=s=>s==null?'—':(s>=3600?`${Math.floor(s/3600)} h ${Math.round(s%3600/60)} min`:(s>=60?`${Math.floor(s/60)} min ${String(Math.round(s%60)).padStart(2,'0')} s`:`${Math.round(s)} s`));
+const tbRegs=new Tabla('#tb-regs',{ id:'registros', clave:f=>f.archivo, orden:{k:'ini',dir:-1}, altoMax:300, pausable:false, vacio:'Todavía no hay sesiones guardadas.',
+  columnas:[
+    {k:'ini',t:'Inicio',u:'Perú',izq:true,fija:true,valor:f=>f.t_ini||f.archivo,html:f=>f.t_ini?HP.fechaHora(f.t_ini):esc(f.archivo)},
+    {k:'dur',t:'Duración',izq:true,valor:f=>f.duracion_s,html:f=>durTxt(f.duracion_s)},
+    {k:'canal',t:'Canal',izq:true,valor:f=>`B${f.banda} ${f.earfcn}`},
+    {k:'haces',t:'Haces (PCI)',tipo:'num',valor:f=>f.pcis.length,d:'Cuántos PCI distintos se recibieron'},
+    {k:'enbs',t:'eNB (satélites)',izq:true,valor:f=>f.enbs.join(', '),html:f=>f.enbs.length?esc(f.enbs.join(', ')):'<span class="nd">sin SIB1</span>'},
+    {k:'rsrp',t:'RSRP máx.',u:'dBm',tipo:'num',dec:1,valor:f=>f.rsrp_max},
+    {k:'kb',t:'Tamaño',u:'kB',tipo:'num',valor:f=>f.kb,oculta:true},
+    {k:'arch',t:'Archivo',izq:true,valor:f=>f.archivo,oculta:true},
+    {k:'bajar',t:'',izq:true,valor:()=>'',html:f=>`<a href="/api/csv?f=${encodeURIComponent(f.archivo)}" download="${esc(f.archivo)}"><button class="tbl-b">Descargar CSV</button></a>`},
+  ]});
+async function cargarRegs(){ tRegs=Date.now(); try{ const d=await api('/api/registros'); tbRegs.datos(d.registros); }catch(e){ /* */ } }
 cargarSesG(false);   // identificación de las sesiones guardadas (en segundo plano)
 // al final: si la página se recarga con #pestaña, todo ya está definido
 { const h=location.hash.slice(1); irTab(['seg','cons','sat','reg','usrp'].includes(h)?h:(h==='mapa'?'cons':'seg')); }
